@@ -68,9 +68,11 @@ export async function middleware(req: NextRequest) {
     return noStore(NextResponse.redirect(url));
   }
 
-  if (pathname.startsWith("/admin") && session.role === "PLAYER") {
-    return noStore(NextResponse.redirect(new URL("/dashboard", req.url)));
-  }
+  // NOTE: no role gate for /admin here on purpose. Middleware runs on the edge
+  // and can't re-read the DB, but the session JWT's role can be up to 30 days
+  // stale — gating on it would lock out a freshly-promoted ORGANIZER until they
+  // re-login. Every /admin page calls requireAdmin(), which reads the role fresh
+  // from the DB and redirects PLAYERs to /dashboard itself.
 
   return noStore(NextResponse.next());
 }
