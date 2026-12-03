@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  KMR hexagon-K mark (same geometry as the web Logo.tsx) laid out for the
+  adaptive-icon canvas: 108dp viewport, artwork scaled to 55.8dp and centred,
+  which keeps it inside the 66dp launcher safe zone on every mask shape.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.55"
+        android:scaleY="1.55"
+        android:translateX="26.1"
+        android:translateY="26.1">
+        <!-- soft accent bloom behind the hexagon -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M18,1.5 L33,10 L33,26 L18,34.5 L3,26 L3,10 Z"
+            android:strokeColor="#D8FF3E"
+            android:strokeLineJoin="round"
+            android:strokeAlpha="0.28"
+            android:strokeWidth="5.5" />
+        <!-- hexagon frame -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M18,1.5 L33,10 L33,26 L18,34.5 L3,26 L3,10 Z"
+            android:strokeColor="#D8FF3E"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2" />
+        <!-- K -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M12,9 L12,27 M12,17.5 L22,9 M13.6,16.4 L23,27"
+            android:strokeColor="#D8FF3E"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2.6" />
+    </group>
+</vector>
