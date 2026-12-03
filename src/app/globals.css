@@ -196,6 +196,11 @@ body {
   animation: app-intro-out .5s cubic-bezier(.4, 0, .2, 1) 1.6s forwards;
 }
 html.no-intro .app-intro { display: none; }
+/* Native shell: frozen until the system splash lifts (see AppIntro.tsx) */
+.app-intro.is-hold,
+.app-intro.is-hold * {
+  animation-play-state: paused;
+}
 
 .intro-stage {
   position: relative;

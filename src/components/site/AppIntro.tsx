@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 
 /**
  * Branded intro (the premium splash) shown on full document loads — i.e.
@@ -9,17 +10,55 @@ import { useEffect, useState } from "react";
  * The markup is server-rendered so it paints with the first HTML chunk, and
  * the CSS animation is what actually dismisses it, so it works even before JS
  * hydrates. JS only (a) records "seen this session" before first paint via an
- * inline script and (b) removes the node after the animation.
+ * inline script, (b) freezes the animation until `load` inside the native
+ * shell (the system splash covers the page until then — see MainActivity) and
+ * (c) removes the node after the animation.
  */
 const SESSION_SCRIPT = `try{if(sessionStorage.getItem("kmr_intro")){document.documentElement.classList.add("no-intro")}else{sessionStorage.setItem("kmr_intro","1")}}catch(e){}`;
 
 export default function AppIntro() {
   const [gone, setGone] = useState(false);
+  const [hold, setHold] = useState(false);
 
   useEffect(() => {
-    // CSS hides the overlay at ~2.1s; remove the node a beat later.
-    const t = window.setTimeout(() => setGone(true), 2600);
-    return () => window.clearTimeout(t);
+    // Inline script already suppressed us for this session — drop the node.
+    if (document.documentElement.classList.contains("no-intro")) {
+      setGone(true);
+      return;
+    }
+
+    let removeTimer = 0;
+    const scheduleRemoval = () => {
+      removeTimer = window.setTimeout(() => setGone(true), 2600);
+    };
+
+    // In the native shell the system splash covers the page until it has
+    // finished loading, so freeze the intro until `load` — it then plays in
+    // full right as the splash lifts instead of running unseen behind it.
+    const needsHold =
+      Capacitor.isNativePlatform() && document.readyState !== "complete";
+
+    if (!needsHold) {
+      scheduleRemoval();
+      return () => window.clearTimeout(removeTimer);
+    }
+
+    setHold(true);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      setHold(false);
+      scheduleRemoval();
+      window.removeEventListener("load", release);
+    };
+    window.addEventListener("load", release);
+    const safety = window.setTimeout(release, 4500); // load never fires
+    return () => {
+      window.removeEventListener("load", release);
+      window.clearTimeout(safety);
+      window.clearTimeout(removeTimer);
+    };
   }, []);
 
   if (gone) return null;
@@ -29,7 +68,10 @@ export default function AppIntro() {
       {/* Runs during HTML parse, before first paint: repeat loads in the same
           session are suppressed without a flash. CSP allows 'unsafe-inline'. */}
       <script dangerouslySetInnerHTML={{ __html: SESSION_SCRIPT }} />
-      <div className="app-intro" aria-hidden="true">
+      <div
+        className={hold ? "app-intro is-hold" : "app-intro"}
+        aria-hidden="true"
+      >
         <div className="intro-stage">
           <div className="intro-halo" />
           {/* Same hexagon-K geometry as Logo.tsx */}

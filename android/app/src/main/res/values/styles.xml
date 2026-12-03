@@ -19,10 +19,13 @@
          the system splash on API 31+ and by the core-splashscreen compat
          drawable (the inherited android:windowBackground) on API 26-30, so
          every Android version gets the same #07070C + hexagon-K surface.
-         MainActivity holds this splash until the remote page has loaded. -->
+         postSplashScreenTheme switches to AppCompat when installSplashScreen()
+         runs (required: the activity is AppCompatActivity); MainActivity holds
+         the splash until the remote page has loaded. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/kmr_splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/kmr_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:background">@color/kmr_splash_background</item>
     </style>
 </resources>

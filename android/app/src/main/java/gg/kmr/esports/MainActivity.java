@@ -19,11 +19,22 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Branded splash: keep the dark #07070C + hexagon system splash on
-        // screen while the WebView fetches the app from the server, so there
-        // is no blank beat between splash and the web intro. Must run before
-        // super.onCreate().
+        // screen while the WebView fetches the app from the server. Must run
+        // before super.onCreate() (official core-splashscreen pattern).
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         final long startedAt = SystemClock.uptimeMillis();
+
+        // Must run before super.onCreate(): the bridge (and its plugin list)
+        // is built there.
+        registerPlugin(GoogleSignInPlugin.class);
+        super.onCreate(savedInstanceState);
+
+        // NOTE: setKeepOnScreenCondition must come AFTER super.onCreate().
+        // It calls findViewById(android.R.id.content), and AppCompatActivity
+        // routes findViewById through the AppCompat delegate, which throws
+        // "You need to use a Theme.AppCompat theme" while the activity is
+        // still on the SplashScreen launch theme. BridgeActivity applies its
+        // AppCompat theme during super.onCreate(), so it is safe here.
         splash.setKeepOnScreenCondition(() -> {
             final long elapsed = SystemClock.uptimeMillis() - startedAt;
             if (elapsed > SPLASH_MAX_HOLD_MS) return false;
@@ -31,14 +42,10 @@ public class MainActivity extends BridgeActivity {
             Bridge bridge = getBridge();
             if (bridge == null || bridge.getWebView() == null) return true;
             // Dismiss once the initial page has finished loading — the web
-            // intro (AppIntro) paints right after and takes over.
+            // intro (AppIntro) takes over right after.
             return bridge.getWebView().getProgress() < 100;
         });
 
-        // Must run before super.onCreate(): the bridge (and its plugin list)
-        // is built there.
-        registerPlugin(GoogleSignInPlugin.class);
-        super.onCreate(savedInstanceState);
         // The app is always dark (#07070c): force dark system bars with light
         // icons. auto() would pick light-on-light icons whenever the device is
         // in light mode, leaving the status bar unreadable over our dark UI.
