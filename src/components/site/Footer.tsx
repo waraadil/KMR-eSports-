@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Youtube, Instagram, Twitter, MessageCircle } from "lucide-react";
 import Logo from "./Logo";
 
+const TAGLINE =
+  "India's competitive gaming arena. Join paid & free tournaments across every major title — with instant prize payouts.";
+
 const COLS = [
   {
     title: "Play",
@@ -25,13 +28,28 @@ const COLS = [
 export default function Footer() {
   return (
     <footer className="relative mt-24 border-t border-white/[0.07] bg-void-900/60">
-      <div className="mx-auto max-w-7xl px-5 py-16 md:px-8">
+      {/* App-style footer on phones: logo, one line, legal row. Native apps
+          don't ship a website sitemap — the full footer is desktop-only. */}
+      <div className="mx-auto max-w-7xl px-5 py-9 md:hidden">
+        <Logo />
+        <p className="mt-4 max-w-sm text-[13px] leading-relaxed text-zinc-500">
+          {TAGLINE}
+        </p>
+        <div className="mt-6 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-5 text-[11.5px] text-zinc-600">
+          <p>© 2026 KMR eSports</p>
+          <p className="font-tech uppercase tracking-[0.2em]">
+            Join · Compete · Conquer
+          </p>
+        </div>
+      </div>
+
+      {/* Full site footer on tablet/desktop */}
+      <div className="mx-auto hidden max-w-7xl px-5 py-16 md:block md:px-8">
         <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
           <div>
             <Logo />
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-zinc-500">
-              India&apos;s competitive gaming arena. Join paid &amp; free tournaments
-              across every major title — with instant prize payouts.
+              {TAGLINE}
             </p>
             <div className="mt-6 flex gap-3">
               {[Youtube, Instagram, Twitter, MessageCircle].map((Icon, i) => (

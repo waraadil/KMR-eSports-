@@ -9,6 +9,7 @@ import "@fontsource/chakra-petch/700.css";
 import "./globals.css";
 import { getCurrentUser } from "@/lib/auth";
 import Navbar from "@/components/site/Navbar";
+import AppIntro from "@/components/site/AppIntro";
 import RefreshOnFocus from "@/components/site/RefreshOnFocus";
 import Footer from "@/components/site/Footer";
 import ServiceWorker from "@/components/site/ServiceWorker";
@@ -47,10 +48,13 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
+  // suppressHydrationWarning: AppIntro's inline script sets a class on <html>
+  // before hydration (once-per-session suppression).
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className="bg-void-950 font-sans text-zinc-200 antialiased">
         <div className="bg-noise" aria-hidden />
+        <AppIntro />
         <Navbar user={user ? { username: user.username, role: user.role, avatar_color: user.avatar_color } : null} />
         {children}
         <Footer />
