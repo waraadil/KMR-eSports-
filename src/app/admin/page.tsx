@@ -9,6 +9,7 @@ import StatusControl from "@/components/admin/StatusControl";
 import PurgeDemoButton from "@/components/admin/PurgeDemoButton";
 import DeleteTournamentButton from "@/components/admin/DeleteTournamentButton";
 import WithdrawalsPanel, { type WithdrawalRow } from "@/components/admin/WithdrawalsPanel";
+import RoleManagerPanel, { type AdminUserRow } from "@/components/admin/RoleManagerPanel";
 import { getDb } from "@/db";
 import { requireAdmin } from "@/lib/auth";
 import { getAdminOverview, listTournaments } from "@/db/queries";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin" };
 
 export default async function AdminPage() {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const [overview, tournaments] = await Promise.all([getAdminOverview(), listTournaments({})]);
   const withdrawals = await getDb()
     .prepare(
@@ -39,6 +40,15 @@ export default async function AdminPage() {
     )
     .get<{ open_threads: number; pending_resets: number }>();
   const openSupport = (supportCounts?.open_threads ?? 0) + (supportCounts?.pending_resets ?? 0);
+  // Role manager is ADMIN-only (the API enforces it too; don't query for ORGANIZERs).
+  const adminUsers =
+    admin.role === "ADMIN"
+      ? await getDb()
+          .prepare(
+            "SELECT id, username, email, role, created_at FROM users ORDER BY created_at DESC LIMIT 100"
+          )
+          .all<AdminUserRow>()
+      : [];
 
   const cards = [
     { label: "Registered players", value: String(overview.players), icon: Users },
@@ -172,6 +182,22 @@ export default async function AdminPage() {
             <WithdrawalsPanel withdrawals={withdrawals} />
           </div>
         </Reveal>
+
+        {/* staff role management — ADMIN only */}
+        {admin.role === "ADMIN" && (
+          <Reveal delay={0.22}>
+            <div className="card mt-6 p-7 md:p-8">
+              <h2 className="flex items-center gap-2.5 font-display text-lg font-bold text-white">
+                <Users size={17} className="text-accent" /> Staff &amp; roles
+              </h2>
+              <p className="mt-2 text-[12.5px] text-zinc-500">
+                Promote trusted players to organizer so they can run tournaments and handle support.
+                Changes apply on the user&apos;s next request — no re-login needed.
+              </p>
+              <RoleManagerPanel users={adminUsers} selfId={admin.id} />
+            </div>
+          </Reveal>
+        )}
       </Section>
     </PageShell>
   );

@@ -42,20 +42,34 @@ export function destroySession() {
   cookies().delete(SESSION_COOKIE);
 }
 
-export async function getSession(): Promise<SessionPayload | null> {
+/** JWT-only identity check — for callers that fetch the full user row anyway. */
+async function verifyIdentity(): Promise<SessionPayload | null> {
   const token = cookies().get(SESSION_COOKIE)?.value;
   return verifySession(token);
 }
 
+export async function getSession(): Promise<SessionPayload | null> {
+  const payload = await verifyIdentity();
+  if (!payload) return null;
+  // Role is authorization data, but the session JWT lives 30 days — re-read
+  // it so an admin's promote/demote takes effect on the target's very next
+  // request instead of after a re-login. Identity (sub/username) stays JWT-only.
+  const row = await getDb()
+    .prepare("SELECT role FROM users WHERE id = ?")
+    .get<{ role: SessionPayload["role"] }>(payload.sub);
+  if (!row) return null; // account deleted — its session dies with it
+  return { ...payload, role: row.role };
+}
+
 export async function getCurrentUser(): Promise<SafeUser | null> {
-  const session = await getSession();
-  if (!session) return null;
+  const payload = await verifyIdentity();
+  if (!payload) return null;
   const db = getDb();
   const user = await db
     .prepare(
       "SELECT id, email, username, role, avatar_color, bio, wallet_balance, created_at FROM users WHERE id = ?"
     )
-    .get<SafeUser>(session.sub);
+    .get<SafeUser>(payload.sub);
   return user ?? null;
 }
 
