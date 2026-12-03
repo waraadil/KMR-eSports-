@@ -1,0 +1,383 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+/**
+ * Black-box e2e against the production build. Boots `next start` on a fresh
+ * throwaway database (seeded by the server itself with the admin account),
+ * then exercises auth, CSRF, webhook signatures, the organizer promote flow
+ * and rate-limit keying purely over HTTP.
+ */
+
+const PORT = 4400 + (process.pid % 500);
+const BASE = `http://127.0.0.1:${PORT}`;
+const SESSION = "kmr_session";
+const ADMIN_EMAIL = "admin@kmr.gg";
+const ADMIN_PASSWORD = "Admin@123";
+
+let server: ChildProcess;
+let serverLog = "";
+let seq = 0;
+const workDir = mkdtempSync(path.join(tmpdir(), "kmr-e2e-"));
+
+type CallOpts = {
+  body?: unknown;
+  cookie?: string;
+  origin?: string;
+  /** Value for X-Forwarded-For — may be a full proxy chain. */
+  ip?: string;
+  headers?: Record<string, string>;
+};
+
+async function call(method: string, urlPath: string, opts: CallOpts = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...(opts.headers ?? {}) };
+  // Strings are sent verbatim (raw webhook payloads); objects are JSON.
+  if (opts.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (opts.cookie) headers["Cookie"] = `${SESSION}=${opts.cookie}`;
+  if (opts.origin) headers["Origin"] = opts.origin;
+  if (opts.ip) headers["X-Forwarded-For"] = opts.ip;
+  return fetch(BASE + urlPath, {
+    method,
+    headers,
+    body: opts.body === undefined ? undefined : typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body),
+    redirect: "manual",
+  });
+}
+
+function setCookies(res: Response): string[] {
+  const h = res.headers as Headers & { getSetCookie?: () => string[] };
+  const multi = h.getSetCookie?.();
+  if (multi && multi.length > 0) return multi;
+  const single = res.headers.get("set-cookie");
+  return single ? [single] : [];
+}
+
+function sessionCookie(res: Response): string | null {
+  const hit = setCookies(res).find((c) => c.startsWith(`${SESSION}=`));
+  if (!hit) return null;
+  const value = hit.split(";")[0].slice(SESSION.length + 1);
+  return value || null;
+}
+
+function newTag(): string {
+  return `u${Date.now().toString(36)}${seq++}`;
+}
+
+async function register(ip: string): Promise<string> {
+  const tag = newTag();
+  const res = await call("POST", "/api/auth/register", {
+    ip,
+    origin: BASE,
+    body: { username: tag, email: `${tag}@e2e.test`, password: "E2e-passw0rd!" },
+  });
+  expect(res.status).toBe(200);
+  const cookie = sessionCookie(res);
+  if (!cookie) throw new Error("register did not set a session cookie");
+  return cookie;
+}
+
+async function login(ip: string, identifier: string, password: string): Promise<Response> {
+  return call("POST", "/api/auth/login", { ip, origin: BASE, body: { identifier, password } });
+}
+
+async function me(cookie?: string): Promise<{ ok: boolean; user?: { id: string; role: string } }> {
+  const res = await call("GET", "/api/auth/me", { cookie });
+  return (await res.json()) as { ok: boolean; user?: { id: string; role: string } };
+}
+
+beforeAll(async () => {
+  server = spawn(
+    process.execPath,
+    [path.join("node_modules", "next", "dist", "bin", "next"), "start", "-p", String(PORT)],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        DATABASE_PATH: path.join(workDir, "e2e.db"),
+        AUTH_SECRET: "kmr-e2e-secret",
+        KMR_INSECURE_HTTP: "1",
+        RAZORPAY_WEBHOOK_SECRET: "e2e-webhook-secret",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  server.stdout?.on("data", (d: Buffer) => (serverLog += d.toString()));
+  server.stderr?.on("data", (d: Buffer) => (serverLog += d.toString()));
+
+  const deadline = Date.now() + 45_000;
+  for (;;) {
+    try {
+      await fetch(`${BASE}/api/auth/me`);
+      break;
+    } catch {
+      if (Date.now() > deadline) {
+        throw new Error(`next start never became ready:\n${serverLog}`);
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}, 60_000);
+
+afterAll(() => {
+  server?.kill("SIGTERM");
+  rmSync(workDir, { recursive: true, force: true });
+});
+
+describe("auth session lifecycle", () => {
+  const ip = "203.0.113.11";
+  let cookie = "";
+  let tag = "";
+
+  it("registers and issues a working session", async () => {
+    tag = newTag();
+    const res = await call("POST", "/api/auth/register", {
+      ip,
+      origin: BASE,
+      body: { username: tag, email: `${tag}@e2e.test`, password: "E2e-passw0rd!" },
+    });
+    expect(res.status).toBe(200);
+    cookie = sessionCookie(res) ?? "";
+    expect(cookie).not.toBe("");
+
+    const profile = await me(cookie);
+    expect(profile.ok).toBe(true);
+    expect(profile.user?.role).toBe("PLAYER");
+  });
+
+  it("rejects a wrong password", async () => {
+    const res = await login(ip, `${tag}@e2e.test`, "wrong-password");
+    expect(res.status).toBe(401);
+  });
+
+  it("logs in with the right password", async () => {
+    const res = await login(ip, `${tag}@e2e.test`, "E2e-passw0rd!");
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { ok: boolean; role: string };
+    expect(data.ok).toBe(true);
+    expect(data.role).toBe("PLAYER");
+    cookie = sessionCookie(res) ?? "";
+    expect(cookie).not.toBe("");
+  });
+
+  it("requires a session for /api/auth/me", async () => {
+    const res = await call("GET", "/api/auth/me");
+    expect(res.status).toBe(401);
+  });
+
+  it("logs out and clears the cookie", async () => {
+    const res = await call("POST", "/api/auth/logout", { cookie, ip, origin: BASE });
+    expect(res.status).toBe(303);
+    const cleared = setCookies(res).find((c) => c.startsWith(`${SESSION}=`));
+    expect(cleared).toBeTruthy();
+    expect(cleared?.split(";")[0]).toBe(`${SESSION}=`);
+  });
+});
+
+describe("CSRF origin guard", () => {
+  const ip = "203.0.113.13";
+  const creds = { identifier: "nobody@e2e.test", password: "nope" };
+
+  it("rejects a cross-origin unsafe request", async () => {
+    const res = await call("POST", "/api/auth/login", {
+      ip,
+      origin: "https://evil.example",
+      body: creds,
+    });
+    expect(res.status).toBe(403);
+    const data = (await res.json()) as { error: string };
+    expect(data.error).toBe("Forbidden");
+  });
+
+  it("allows same-origin requests", async () => {
+    const res = await call("POST", "/api/auth/login", { ip, origin: BASE, body: creds });
+    expect(res.status).toBe(401); // passed CSRF, failed credentials
+  });
+
+  it("allows requests with no Origin header (Capacitor shell)", async () => {
+    const res = await call("POST", "/api/auth/login", { ip, body: creds });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("payment webhook signatures", () => {
+  const ip = "203.0.113.14";
+  const raw = JSON.stringify({ event: "ping" });
+
+  it("rejects a bad signature", async () => {
+    const res = await call("POST", "/api/payments/webhook", {
+      ip,
+      body: raw,
+      headers: { "X-Razorpay-Signature": "deadbeef" },
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects a missing signature", async () => {
+    const res = await call("POST", "/api/payments/webhook", { ip, body: raw });
+    expect(res.status).toBe(401);
+  });
+
+  it("accepts a correctly signed payload", async () => {
+    const sig = createHmac("sha256", "e2e-webhook-secret").update(raw).digest("hex");
+    const res = await call("POST", "/api/payments/webhook", {
+      ip,
+      body: raw,
+      headers: { "X-Razorpay-Signature": sig },
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { ok: boolean };
+    expect(data.ok).toBe(true);
+  });
+});
+
+describe("organizer promote", () => {
+  const ip = "203.0.113.15";
+  let playerCookie = "";
+  let playerId = "";
+  let adminCookie = "";
+  let adminId = "";
+
+  beforeAll(async () => {
+    playerCookie = await register(ip);
+    playerId = (await me(playerCookie)).user?.id ?? "";
+    expect(playerId).not.toBe("");
+
+    const res = await login(ip, ADMIN_EMAIL, ADMIN_PASSWORD);
+    expect(res.status).toBe(200);
+    adminCookie = sessionCookie(res) ?? "";
+    adminId = (await me(adminCookie)).user?.id ?? "";
+    expect(adminId).not.toBe("");
+  });
+
+  it("blocks a player from organizer endpoints", async () => {
+    const res = await call("POST", "/api/tournaments", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: {},
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("blocks a non-admin from changing roles", async () => {
+    const res = await call("POST", `/api/admin/users/${playerId}/role`, {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: { role: "ORGANIZER" },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses self-changes", async () => {
+    const res = await call("POST", `/api/admin/users/${adminId}/role`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { role: "ORGANIZER" },
+    });
+    expect(res.status).toBe(422);
+  });
+
+  it("refuses granting ADMIN through the API", async () => {
+    const res = await call("POST", `/api/admin/users/${playerId}/role`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { role: "ADMIN" },
+    });
+    expect(res.status).toBe(422);
+  });
+
+  it("404s an unknown user", async () => {
+    const res = await call("POST", "/api/admin/users/usr_does_not_exist/role", {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { role: "ORGANIZER" },
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it("promotes — and the SAME session gains the role with no re-login", async () => {
+    const up = await call("POST", `/api/admin/users/${playerId}/role`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { role: "ORGANIZER" },
+    });
+    expect(up.status).toBe(200);
+    expect(((await up.json()) as { role: string }).role).toBe("ORGANIZER");
+
+    // Same player cookie as before the promote — role must be live already.
+    const profile = await me(playerCookie);
+    expect(profile.user?.role).toBe("ORGANIZER");
+
+    // Organizer gate passes now; only payload validation fails (422, not 403).
+    const gated = await call("POST", "/api/tournaments", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: {},
+    });
+    expect(gated.status).toBe(422);
+  });
+
+  it("demotes back to player", async () => {
+    const down = await call("POST", `/api/admin/users/${playerId}/role`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { role: "PLAYER" },
+    });
+    expect(down.status).toBe(200);
+
+    const gated = await call("POST", "/api/tournaments", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: {},
+    });
+    expect(gated.status).toBe(403);
+  });
+});
+
+describe("rate-limit keying (X-Forwarded-For hardening)", () => {
+  const real = "203.0.113.99";
+  const creds = { identifier: "nobody@e2e.test", password: "nope" };
+
+  it("keys on the rightmost entry — rotating forged left entries does not reset the bucket", async () => {
+    // 10 failed logins: same proxy-added (rightmost) IP, a DIFFERENT forged
+    // leftmost entry each time. If the limiter keyed on the left entry (the
+    // old bug), every attempt would get a fresh bucket and none would trip.
+    for (let i = 1; i <= 10; i++) {
+      const res = await call("POST", "/api/auth/login", {
+        ip: `1.2.3.${i}, ${real}`,
+        origin: BASE,
+        body: creds,
+      });
+      expect(res.status).toBe(401);
+    }
+
+    // 11th attempt: brand-new forged entry, SAME real IP → still limited.
+    const blocked = await call("POST", "/api/auth/login", {
+      ip: `9.9.9.9, ${real}`,
+      origin: BASE,
+      body: creds,
+    });
+    expect(blocked.status).toBe(429);
+
+    // A genuinely different client IP still has its own fresh bucket.
+    const fresh = await call("POST", "/api/auth/login", {
+      ip: "203.0.113.98",
+      origin: BASE,
+      body: creds,
+    });
+    expect(fresh.status).toBe(401);
+  }, 30_000);
+});

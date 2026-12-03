@@ -18,6 +18,7 @@
     "android:build": "npm run cap:sync && cd android && sh gradlew assembleDebug",
     "android:build:arm64": "npm run cap:sync && cd android && sh gradlew assembleDebug -Pandroid.aapt2FromMavenOverride=$PREFIX/bin/aapt2",
     "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "test:watch": "vitest"
   },
   "dependencies": {
