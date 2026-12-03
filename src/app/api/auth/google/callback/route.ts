@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "node:crypto";
-import bcrypt from "bcryptjs";
-import { getDb, newId, nowIso } from "@/db";
 import { createSession } from "@/lib/auth";
 import {
   GOOGLE_STATE_COOKIE,
   exchangeCodeForProfile,
+  findOrCreateGoogleUser,
   readOAuthState,
 } from "@/lib/google";
-import { randomAvatarColor, safeNextPath } from "@/lib/utils";
+import { safeNextPath } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -37,45 +35,8 @@ export async function GET(req: NextRequest) {
       return fail("google_failed");
     }
 
-    const db = getDb();
-    let user = await db
-      .prepare("SELECT id, username, role FROM users WHERE email = ?")
-      .get<{ id: string; username: string; role: "PLAYER" | "ORGANIZER" | "ADMIN" }>(
-        profile.email
-      );
-
-    if (!user) {
-      // First Google login → create the fighter profile automatically.
-      const base =
-        profile.name.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14) ||
-        profile.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14) ||
-        "Player";
-      let username = base;
-      for (let i = 0; i < 6; i++) {
-        const clash = await db
-          .prepare("SELECT id FROM users WHERE username = ?")
-          .get(username);
-        if (!clash) break;
-        username = `${base.slice(0, 12)}${crypto.randomBytes(2).toString("hex")}`;
-      }
-      const id = newId("usr");
-      await db
-        .prepare(
-          `INSERT INTO users (id, email, username, password_hash, role, avatar_color, bio, wallet_balance, created_at)
-           VALUES (?, ?, ?, ?, 'PLAYER', ?, '', 0, ?)`
-        )
-        .run(
-          id,
-          profile.email,
-          username,
-          bcrypt.hashSync(crypto.randomBytes(18).toString("hex"), 10),
-          randomAvatarColor(),
-          nowIso()
-        );
-      user = { id, username, role: "PLAYER" };
-    }
-
-    await createSession({ id: user.id, username: user.username, role: user.role }, { secure: origin.startsWith("https://") });
+    const user = await findOrCreateGoogleUser(profile);
+    await createSession(user, { secure: origin.startsWith("https://") });
 
     const res = NextResponse.redirect(new URL(safeNextPath(state.next), origin));
     res.cookies.delete(GOOGLE_STATE_COOKIE);

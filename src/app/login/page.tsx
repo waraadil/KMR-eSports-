@@ -60,7 +60,7 @@ export default function LoginPage() {
             <p className="eyebrow mb-2">Log in</p>
             <h2 className="mb-8 font-display text-xl font-bold text-white">Back to the grind</h2>
             <Suspense>
-              <LoginForm googleEnabled={googleEnabled()} />
+              <LoginForm googleEnabled={googleEnabled()} googleClientId={process.env.GOOGLE_CLIENT_ID ?? ""} />
             </Suspense>
           </div>
         </Reveal>
