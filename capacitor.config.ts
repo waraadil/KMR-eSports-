@@ -33,6 +33,10 @@ const config: CapacitorConfig = {
   server: {
     url: WEB_URL,
     cleartext,
+    // Keep the Google OAuth flow inside the app's WebView. Without this the
+    // shell bounces accounts.google.com to Chrome, splitting the cookie jar
+    // and failing the OAuth state (CSRF) check on the way back.
+    allowNavigation: ["accounts.google.com", "*.google.com"],
   },
   android: {
     // Keep the WebView in dark mode to match the app's #07070c background.
