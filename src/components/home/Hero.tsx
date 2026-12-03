@@ -40,7 +40,7 @@ export default function Hero({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: EASE }}
-          className="mb-7 inline-flex w-fit items-center gap-3 rounded-full border border-white/12 bg-black/35 py-1.5 pl-2 pr-5 backdrop-blur"
+          className="mb-7 inline-flex w-fit items-center gap-3 rounded-full border border-white/12 bg-black/55 py-1.5 pl-2 pr-5"
         >
           <span className="clipped-tag bg-accent px-2.5 py-1 font-tech text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--on-accent)]">
             Season 07
@@ -120,13 +120,11 @@ export default function Hero({
         </motion.dl>
       </motion.div>
 
-      <motion.div
-        animate={{ y: [0, 8, 0] }}
-        transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
-        className="absolute bottom-6 left-1/2 -translate-x-1/2 text-zinc-500"
-      >
+      {/* Scroll cue: static (an infinite bounce animates the compositor
+          forever, even when the page is idle — pure battery/scroll cost). */}
+      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 text-zinc-500">
         <ChevronDown size={20} />
-      </motion.div>
+      </div>
     </section>
   );
 }

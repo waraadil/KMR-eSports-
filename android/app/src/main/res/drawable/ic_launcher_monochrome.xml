@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ themed-icon layer: single-colour silhouette, tinted by the
+     launcher. Same geometry as ic_launcher_foreground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.55"
+        android:scaleY="1.55"
+        android:translateX="26.1"
+        android:translateY="26.1">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M18,1.5 L33,10 L33,26 L18,34.5 L3,26 L3,10 Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineJoin="round"
+            android:strokeWidth="2.6" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M12,9 L12,27 M12,17.5 L22,9 M13.6,16.4 L23,27"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3" />
+    </group>
+</vector>

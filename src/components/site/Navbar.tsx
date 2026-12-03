@@ -28,9 +28,12 @@ const LINKS: NavLink[] = [
   { href: "/support", label: "Support", icon: LifeBuoy },
 ];
 
-/* Echo-style liquid glass surface: heavy blur, translucency, specular top edge */
+/* Echo-style liquid glass surface: translucency + specular top edge.
+   Blur radius kept small (md = 12px): this bar is fixed full-width and is
+   re-composited on every scroll frame — a 2xl blur here was the single
+   biggest source of scroll jank on Android WebView. */
 const GLASS =
-  "border border-white/[0.12] bg-white/[0.055] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),inset_0_-1px_0_0_rgba(255,255,255,0.03),0_16px_48px_-12px_rgba(0,0,0,0.65)] backdrop-blur-2xl backdrop-saturate-150";
+  "border border-white/[0.12] bg-white/[0.07] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.14),inset_0_-1px_0_0_rgba(255,255,255,0.03),0_16px_48px_-12px_rgba(0,0,0,0.65)] backdrop-blur-md backdrop-saturate-150";
 
 export default function Navbar({ user }: { user: NavUser }) {
   const pathname = usePathname();
@@ -51,14 +54,14 @@ export default function Navbar({ user }: { user: NavUser }) {
       {/* ── floating liquid-glass bar ─────────────────────────────────── */}
       <div
         className={cn(
-          "mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 transition-all duration-500 md:px-5",
+          "mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 transition-[padding] duration-500 md:px-5",
           scrolled ? "pt-3" : "pt-5"
         )}
       >
         <div
           className={cn(
             GLASS,
-            "relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pl-2 pr-2 transition-all duration-500",
+            "relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pl-2 pr-2 transition-[background-color] duration-500",
             scrolled && "bg-white/[0.075]"
           )}
         >
@@ -189,9 +192,9 @@ export default function Navbar({ user }: { user: NavUser }) {
       <AnimatePresence>
         {open && (
           <motion.nav
-            initial={{ opacity: 0, y: -14, scale: 0.97, filter: "blur(6px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, y: -14, scale: 0.97, filter: "blur(6px)" }}
+            initial={{ opacity: 0, y: -14, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -14, scale: 0.97 }}
             transition={{ type: "spring", stiffness: 380, damping: 32 }}
             className={cn(GLASS, "mx-4 mt-2 origin-top rounded-[28px] p-2.5 md:hidden")}
           >
