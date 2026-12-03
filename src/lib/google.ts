@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
+import { getDb, newId, nowIso } from "@/db";
+import { randomAvatarColor } from "./utils";
 
 /**
  * Google OAuth 2.0 (hand-rolled, no extra deps).
@@ -91,4 +94,45 @@ export async function exchangeCodeForProfile(
   } catch {
     return null;
   }
+}
+
+/**
+ * Find the user for a Google profile, creating a PLAYER account on first
+ * sign-in. Shared by the web OAuth callback and the native ID-token route.
+ */
+export async function findOrCreateGoogleUser(
+  profile: GoogleProfile
+): Promise<{ id: string; username: string; role: "PLAYER" | "ORGANIZER" | "ADMIN" }> {
+  const db = getDb();
+  const existing = await db
+    .prepare("SELECT id, username, role FROM users WHERE email = ?")
+    .get<{ id: string; username: string; role: "PLAYER" | "ORGANIZER" | "ADMIN" }>(profile.email);
+  if (existing) return existing;
+
+  // First Google login → create the fighter profile automatically.
+  const base =
+    profile.name.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14) ||
+    profile.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 14) ||
+    "Player";
+  let username = base;
+  for (let i = 0; i < 6; i++) {
+    const clash = await db.prepare("SELECT id FROM users WHERE username = ?").get(username);
+    if (!clash) break;
+    username = `${base.slice(0, 12)}${crypto.randomBytes(2).toString("hex")}`;
+  }
+  const id = newId("usr");
+  await db
+    .prepare(
+      `INSERT INTO users (id, email, username, password_hash, role, avatar_color, bio, wallet_balance, created_at)
+       VALUES (?, ?, ?, ?, 'PLAYER', ?, '', 0, ?)`
+    )
+    .run(
+      id,
+      profile.email,
+      username,
+      bcrypt.hashSync(crypto.randomBytes(18).toString("hex"), 10),
+      randomAvatarColor(),
+      nowIso()
+    );
+  return { id, username, role: "PLAYER" };
 }

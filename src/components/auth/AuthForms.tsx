@@ -5,7 +5,14 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { safeNextPath } from "@/lib/utils";
+
+type GoogleSignInNative = {
+  signIn(opts: { serverClientId: string }): Promise<{ idToken: string }>;
+};
+// Registered on every platform; only callable when Capacitor.isNativePlatform().
+const nativeGoogle = registerPlugin<GoogleSignInNative>("GoogleSignIn");
 
 const OAUTH_ERRORS: Record<string, string> = {
   google_off: "Google sign-in isn't enabled yet — use email.",
@@ -25,7 +32,64 @@ function GoogleG() {
   );
 }
 
-function GoogleButton({ next }: { next?: string }) {
+function GoogleButton({ next, clientId }: { next?: string; clientId?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // In the Android shell use the native account picker; on the plain web keep
+  // the OAuth redirect flow.
+  const native = Capacitor.isNativePlatform() && Boolean(clientId);
+
+  async function signInNative() {
+    setBusy(true);
+    setError("");
+    try {
+      const { idToken } = await nativeGoogle.signIn({ serverClientId: clientId as string });
+      const res = await fetch("/api/auth/google/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      const data = (await res.json()) as { error?: string; ok?: boolean };
+      if (!res.ok || !data.ok) throw new Error(data.error || "Google sign-in failed");
+      // Hard navigation: guarantees the fresh session cookie is applied.
+      window.location.assign(safeNextPath(next || "/dashboard"));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Google sign-in failed";
+      setError(/cancel/i.test(msg) ? "Google sign-in cancelled." : msg);
+      setBusy(false);
+    }
+  }
+
+  const divider = (
+    <div className="flex items-center gap-4">
+      <span className="h-px flex-1 bg-white/[0.08]" />
+      <span className="font-tech text-[10px] uppercase tracking-[0.22em] text-zinc-600">
+        or with email
+      </span>
+      <span className="h-px flex-1 bg-white/[0.08]" />
+    </div>
+  );
+  const errorNode = error ? (
+    <p className="text-[13px] font-medium text-red-400">{error}</p>
+  ) : null;
+
+  if (native) {
+    return (
+      <>
+        <button
+          type="button"
+          onClick={signInNative}
+          disabled={busy}
+          className="btn-ghost flex w-full items-center justify-center gap-3 rounded-full py-4 font-tech text-[13px] font-bold uppercase tracking-[0.16em] text-zinc-100 disabled:opacity-60"
+        >
+          <GoogleG /> {busy ? "One moment…" : "Continue with Google"}
+        </button>
+        {errorNode}
+        {divider}
+      </>
+    );
+  }
+
   return (
     <>
       <a
@@ -34,18 +98,18 @@ function GoogleButton({ next }: { next?: string }) {
       >
         <GoogleG /> Continue with Google
       </a>
-      <div className="flex items-center gap-4">
-        <span className="h-px flex-1 bg-white/[0.08]" />
-        <span className="font-tech text-[10px] uppercase tracking-[0.22em] text-zinc-600">
-          or with email
-        </span>
-        <span className="h-px flex-1 bg-white/[0.08]" />
-      </div>
+      {divider}
     </>
   );
 }
 
-export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }) {
+export function LoginForm({
+  googleEnabled = false,
+  googleClientId = "",
+}: {
+  googleEnabled?: boolean;
+  googleClientId?: string;
+}) {
   const params = useSearchParams();
   const rawNext = params.get("next") || "/dashboard";
   // Only allow same-origin paths — never an external URL.
@@ -83,7 +147,7 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      {googleEnabled && <GoogleButton next={next} />}
+      {googleEnabled && <GoogleButton next={next} clientId={googleClientId} />}
       <div>
         <label className="mb-2 block font-tech text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
           Email or gamertag
@@ -140,7 +204,13 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
   );
 }
 
-export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolean }) {
+export function RegisterForm({
+  googleEnabled = false,
+  googleClientId = "",
+}: {
+  googleEnabled?: boolean;
+  googleClientId?: string;
+}) {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -168,7 +238,7 @@ export function RegisterForm({ googleEnabled = false }: { googleEnabled?: boolea
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      {googleEnabled && <GoogleButton />}
+      {googleEnabled && <GoogleButton clientId={googleClientId} />}
       <div>
         <label className="mb-2 block font-tech text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-400">
           Gamertag
