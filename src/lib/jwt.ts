@@ -12,8 +12,14 @@ function secretKey(): Uint8Array {
     process.env.DATABASE_AUTH_TOKEN ||
     process.env.TURSO_AUTH_TOKEN;
   if (!secret) {
-    if (process.env.NODE_ENV === "production") {
-      console.warn("[KMR] AUTH_SECRET is not set — using an insecure development fallback.");
+    // Production must never sign with a published fallback — anyone could
+    // forge an admin session. `next build` sets NODE_ENV=production too, so
+    // allow the build phase (no sessions are signed while building).
+    const building = process.env.NEXT_PHASE === "phase-production-build";
+    if (process.env.NODE_ENV === "production" && !building) {
+      throw new Error(
+        "[KMR] AUTH_SECRET is not set — refusing to issue sessions with an insecure fallback. Set AUTH_SECRET (or DATABASE_AUTH_TOKEN)."
+      );
     }
     return new TextEncoder().encode("kmr-dev-insecure-secret-change-me");
   }
@@ -53,7 +59,9 @@ export async function verifySession(token: string | undefined): Promise<SessionP
 export const sessionCookieOptions = {
   httpOnly: true,
   sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
+  // secure in production; opt out for HTTP-only dev/LAN testing (Capacitor localhost, C9).
+  // shortcut: derive `secure` from the request protocol + require HTTPS in production for full correctness.
+  secure: process.env.NODE_ENV === "production" && process.env.KMR_INSECURE_HTTP !== "1",
   path: "/",
   maxAge: SESSION_DAYS * 24 * 60 * 60,
 };

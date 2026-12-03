@@ -5,6 +5,7 @@ import {
   googleEnabled,
   newOAuthState,
 } from "@/lib/google";
+import { safeNextPath } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest) {
   }
 
   const rawNext = req.nextUrl.searchParams.get("next") ?? "/dashboard";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
+  const next = safeNextPath(rawNext);
 
   const state = newOAuthState(next);
   const res = NextResponse.redirect(consentUrl(origin, state));

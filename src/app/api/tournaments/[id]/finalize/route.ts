@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, newId, nowIso } from "@/db";
 import { getSession } from "@/lib/auth";
-import { handleRouteError, jsonError } from "@/lib/api";
+import { handleRouteError, HttpError, jsonError } from "@/lib/api";
+import { notifyUsers } from "@/lib/notify";
 import { formatINR } from "@/lib/format";
+import { recomputeTournamentStandings } from "@/lib/scoring";
 
 export const dynamic = "force-dynamic";
 
@@ -31,27 +33,40 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
       return jsonError("Results already published for this tournament.", 409);
     }
 
-    const standings = await db
-      .prepare(
-        `SELECT user_id, total_points, kill_points, placement_points, kills
-         FROM leaderboard_entries
-         WHERE tournament_id = ?
-         ORDER BY total_points DESC, kill_points DESC, placement_points DESC`
-      )
-      .all<{ user_id: string; total_points: number; kill_points: number; placement_points: number; kills: number }>(
-        params.id
-      );
-    if (standings.length === 0) {
-      return jsonError("No match results yet — score at least one map first.", 400);
-    }
-
     const breakdown = JSON.parse(tournament.prize_breakdown || "[]") as PrizeSlice[];
-    const mvpSlice = breakdown.find((b) => b.place.toUpperCase() === "MVP");
-    const mvpId = mvpSlice
-      ? [...standings].sort((a, b) => b.kills - a.kills || b.total_points - a.total_points)[0]?.user_id
-      : null;
 
     await db.transaction(async (tx) => {
+      // M2: claim completion FIRST, atomically — a concurrent finalize/results
+      // loses the race here and rolls back instead of paying prizes twice.
+      const claimed = await tx
+        .prepare("UPDATE tournaments SET status = 'COMPLETED', ends_at = ? WHERE id = ? AND status <> 'COMPLETED'")
+        .run(nowIso(), params.id);
+      if (claimed.changes !== 1) {
+        throw new HttpError("Results already published for this tournament.", 409);
+      }
+
+      // C11: rebuild aggregate totals from match_results first, then rank.
+      await recomputeTournamentStandings(tx, params.id);
+
+      const standings = await tx
+        .prepare(
+          `SELECT user_id, total_points, kill_points, placement_points, kills
+           FROM leaderboard_entries
+           WHERE tournament_id = ?
+           ORDER BY total_points DESC, kill_points DESC, placement_points DESC`
+        )
+        .all<{ user_id: string; total_points: number; kill_points: number; placement_points: number; kills: number }>(
+          params.id
+        );
+      if (standings.length === 0) {
+        throw new HttpError("No match results yet — score at least one map first.", 400);
+      }
+
+      const mvpSlice = breakdown.find((b) => b.place.toUpperCase() === "MVP");
+      const mvpId = mvpSlice
+        ? [...standings].sort((a, b) => b.kills - a.kills || b.total_points - a.total_points)[0]?.user_id
+        : null;
+
       for (const [i, s] of standings.entries()) {
         const rank = i + 1;
         const prize =
@@ -76,18 +91,15 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
               `INSERT INTO wallet_transactions (id, user_id, amount, type, note, created_at) VALUES (?, ?, ?, 'PRIZE_CREDIT', ?, ?)`
             )
             .run(newId("wtx"), s.user_id, prize, `${ordinal(rank)} place — ${tournament.title}`, nowIso());
-          await tx
-            .prepare(
-              `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at) VALUES (?, ?, ?, ?, 'prize', 0, ?)`
-            )
-            .run(
-              newId("ntf"), s.user_id, "Prize credited",
-              `${formatINR(prize)} from ${tournament.title} hit your KMR wallet. GG!`, nowIso()
-            );
+          await notifyUsers(
+            tx,
+            [s.user_id],
+            "Prize credited",
+            `${formatINR(prize)} from ${tournament.title} hit your KMR wallet. GG!`,
+            "prize"
+          );
         }
       }
-
-      await tx.prepare("UPDATE tournaments SET status = 'COMPLETED', ends_at = ? WHERE id = ?").run(nowIso(), params.id);
 
       const others = await tx
         .prepare(
@@ -96,14 +108,13 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
         )
         .all<{ user_id: string }>(params.id, ...standings.map((s) => s.user_id));
       for (const o of others) {
-        await tx
-          .prepare(
-            `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at) VALUES (?, ?, ?, ?, 'tournament', 0, ?)`
-          )
-          .run(
-            newId("ntf"), o.user_id, "Results published",
-            `${tournament.title} has wrapped. Check the final points table on the tournament page.`, nowIso()
-          );
+        await notifyUsers(
+          tx,
+          [o.user_id],
+          "Results published",
+          `${tournament.title} has wrapped. Check the final points table on the tournament page.`,
+          "tournament"
+        );
       }
     });
 

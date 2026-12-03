@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth";
 import { createGatewayOrder, paymentMode, publicRazorpayKeyId } from "@/lib/payments";
 import { registrationInputSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";
-import { clientIp, rateLimit } from "@/lib/ratelimit";
+import { rateLimit } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return jsonError("Log in to register for tournaments.", 401);
-    if (!rateLimit(`order:${session.sub}`, 12, 60_000)) {
+    if (!(await rateLimit(`order:${session.sub}`, 12, 60_000))) {
       return jsonError("Slow down — too many payment attempts.", 429);
     }
 

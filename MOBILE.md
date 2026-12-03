@@ -16,6 +16,8 @@ Already implemented: `manifest.webmanifest`, maskable icons, service worker (`/s
 
 ## Phase 2 — Android on Google Play via TWA (no rewrite)
 
+> **superseded by Phase 3** — this repo now ships the Capacitor shell (`android/`, see `ANDROID.md`), which produces a real APK and replaces the TWA. Keep this section only if you later want a *second*, store-only TWA listing.
+
 A Trusted Web Activity packages the PWA as a real Android app (full-screen, no browser UI) using [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap):
 
 ```bash
@@ -36,7 +38,14 @@ KMR charges entry fees with cash prizes → Google classifies this as **real-mon
 
 ---
 
-## Phase 3 — Capacitor wrapper (real native shell, push notifications)
+## Phase 3 — Capacitor wrapper (real native shell, push notifications) ✅ done
+
+**Implemented in this repo** — `capacitor.config.ts`, `android/`, `www/`, npm scripts (`npm run cap:sync`, `npm run android:build`) and build docs in **`ANDROID.md`**. The shell loads the hosted app via `server.url` (default `http://localhost:3000`, override with `KMR_WEB_URL`).
+
+Remaining from this phase: a release keystore + signed `.aab`, and FCM push for "room ID dropped" alerts (needs `@capacitor/push-notifications` + a Firebase project).
+
+<details>
+<summary>Original plan (how it was scaffolded)</summary>
 
 When you want native features (FCM push for "room ID dropped" alerts, haptics, share sheet):
 
@@ -59,6 +68,8 @@ const config = {
 > Why `server.url`: KMR is a full-stack app (API routes, server components, auth, payments), so it can't be static-exported into the WebView. The shell loads the hosted app — same pattern as Discord/Notion's web-backed screens.
 
 Then `npx cap open android` → build in Android Studio → upload `.aab` to Play Console (same listing as Phase 2, or replace the TWA).
+
+</details>
 
 ---
 

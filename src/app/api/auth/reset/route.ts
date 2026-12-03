@@ -4,12 +4,17 @@ import { resetPasswordSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { hashResetToken } from "@/lib/resets";
 import { hashPassword } from "@/lib/auth";
+import { clientIp, rateLimit } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
 /** Public: set a new password using a valid reset token. */
 export async function POST(req: NextRequest) {
   try {
+    // Tokens are high-entropy, but cap guesses anyway (brute-force + spam).
+    if (!(await rateLimit(`reset:${clientIp(req)}`, 15, 60_000))) {
+      return jsonError("Too many attempts — wait a minute and retry.", 429);
+    }
     const body = resetPasswordSchema.parse(await req.json());
     const db = getDb();
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft, CalendarDays, Gamepad2, ListChecks, MapPin, MonitorSmartphone, Radio, Trophy, Users,
+  ArrowLeft, CalendarDays, ListChecks, MapPin, MonitorSmartphone, Radio, Trophy, Users,
 } from "lucide-react";
 import PageShell from "@/components/site/PageShell";
 import Section from "@/components/site/Section";
@@ -28,8 +28,6 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const t = await getTournamentBySlug(params.slug);
   return { title: t ? t.title : "Tournament" };
 }
-
-const ordinal = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
 export default async function TournamentDetailPage({ params }: { params: { slug: string } }) {
   const t = await getTournamentBySlug(params.slug);

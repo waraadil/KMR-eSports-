@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
 import { jsonError } from "@/lib/api";

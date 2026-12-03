@@ -26,8 +26,28 @@ function noStore<T extends NextResponse>(res: T): T {
   return res;
 }
 
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  // C10 CSRF: on top of sameSite=lax cookies, reject cross-origin unsafe API calls
+  // when an Origin header is present. (Capacitor shell shares the server origin.)
+  // webhook is server-to-server + signature-verified; exempt from origin check.
+  if (UNSAFE_METHODS.has(req.method) && pathname.startsWith("/api/") && !pathname.startsWith("/api/payments/webhook")) {
+    const origin = req.headers.get("origin");
+    if (origin) {
+      let sameOrigin = false;
+      try {
+        sameOrigin = new URL(origin).host === req.headers.get("host");
+      } catch {
+        sameOrigin = false;
+      }
+      if (!sameOrigin) {
+        return noStore(NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 }));
+      }
+    }
+  }
 
   if (
     PUBLIC_PATHS.includes(pathname) ||

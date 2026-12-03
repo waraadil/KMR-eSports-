@@ -20,3 +20,19 @@ data/*.db-shm
 next-env.d.ts
 .DS_Store
 screenshots/
+
+# Capacitor Android (generated/synced artifacts; commit android/ source only)
+android/build/
+android/app/build/
+android/.gradle/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/local.properties
+android/capacitor-cordova-android-plugins/
+*.keystore
+*.jks
+keystore.properties
+
+# Android SDK location file
+local.properties

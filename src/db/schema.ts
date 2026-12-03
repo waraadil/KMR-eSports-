@@ -2,7 +2,7 @@ export const DDL = `
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
   email         TEXT NOT NULL UNIQUE,
-  username      TEXT NOT NULL UNIQUE,
+  username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'PLAYER' CHECK (role IN ('PLAYER','ORGANIZER','ADMIN')),
   avatar_color  TEXT NOT NULL DEFAULT '#d8ff3e',
@@ -189,4 +189,11 @@ CREATE TABLE IF NOT EXISTS password_resets (
   expires_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_pr_user ON password_resets(user_id, status);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key       TEXT PRIMARY KEY,
+  count     INTEGER NOT NULL,
+  reset_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_rl_reset ON rate_limits(reset_at);
 `;

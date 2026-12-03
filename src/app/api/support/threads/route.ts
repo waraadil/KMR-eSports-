@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { supportThreadSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { notifyAdmins } from "@/lib/notify";
+import { rateLimit } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,10 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return jsonError("Log in to contact support.", 401);
+    // Each thread pings every admin — cap how fast one user can open them.
+    if (!(await rateLimit(`support-thread:${session.sub}`, 5, 600_000))) {
+      return jsonError("You're opening threads too quickly — wait a few minutes.", 429);
+    }
     const body = supportThreadSchema.parse(await req.json());
     const db = getDb();
 

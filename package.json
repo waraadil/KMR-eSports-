@@ -12,9 +12,19 @@
     "start": "next start",
     "lint": "next lint",
     "db:setup": "tsx src/db/migrate.ts && tsx src/db/seed.ts",
-    "db:seed": "tsx src/db/seed.ts"
+    "db:seed": "tsx src/db/seed.ts",
+    "cap:sync": "node node_modules/@capacitor/cli/bin/capacitor sync android",
+    "android": "node node_modules/@capacitor/cli/bin/capacitor open android",
+    "android:build": "npm run cap:sync && cd android && sh gradlew assembleDebug",
+    "android:build:arm64": "npm run cap:sync && cd android && sh gradlew assembleDebug -Pandroid.aapt2FromMavenOverride=$PREFIX/bin/aapt2",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
     "@fontsource-variable/space-grotesk": "^5.1.0",
     "@fontsource/chakra-petch": "^5.1.0",
     "@fontsource/unbounded": "^5.1.0",
@@ -36,9 +46,12 @@
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",
+    "eslint": "^8.57.1",
+    "eslint-config-next": "^14.2.15",
     "postcss": "^8.4.47",
     "tailwindcss": "^3.4.14",
     "tsx": "^4.19.1",
-    "typescript": "^5.6.3"
+    "typescript": "^5.6.3",
+    "vitest": "^3.0.0"
   }
 }

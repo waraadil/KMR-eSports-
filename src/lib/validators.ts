@@ -37,18 +37,48 @@ export const createTournamentSchema = z.object({
   featured: z.boolean().default(false),
 });
 
-export const resultsSchema = z.object({
-  results: z
-    .array(
-      z.object({
-        userId: z.string().min(1),
-        placement: z.number().int().min(1).max(512).nullable(),
-        kills: z.number().int().min(0).max(999),
-      })
-    )
-    .min(1)
-    .max(512),
-});
+export const resultsSchema = z
+  .object({
+    results: z
+      .array(
+        z.object({
+          userId: z.string().min(1),
+          placement: z.number().int().min(1).max(512).nullable(),
+          kills: z.number().int().min(0).max(999),
+        })
+      )
+      .min(1)
+      .max(512),
+  })
+  .superRefine((v, ctx) => {
+    // Same player submitted twice → their row would be scored (and paid) twice.
+    const seenUsers = new Set<string>();
+    // Two players sharing a placement → both match the same prize slice
+    // (two "1st place" payouts from one breakdown).
+    const seenPlacements = new Set<number>();
+    for (const r of v.results) {
+      if (seenUsers.has(r.userId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Each player can only appear once in the results.",
+          path: ["results"],
+        });
+        break;
+      }
+      seenUsers.add(r.userId);
+      if (r.placement !== null) {
+        if (seenPlacements.has(r.placement)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Two players are marked as ${r.placement}th place — placements must be unique.`,
+            path: ["results"],
+          });
+          break;
+        }
+        seenPlacements.add(r.placement);
+      }
+    }
+  });
 
 export const matchCreateSchema = z.object({
   round: z.string().min(1).max(40),

@@ -9,10 +9,6 @@ export function formatINR(paise: number, opts?: { decimals?: boolean }): string 
   return `₹${formatted}`;
 }
 
-export function formatNumber(n: number): string {
-  return new Intl.NumberFormat("en-IN").format(n);
-}
-
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-IN", {
@@ -27,15 +23,6 @@ export function formatDateTime(iso: string | null | undefined): string {
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(new Date(iso));
-}
-
-export function formatTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
-  return new Intl.DateTimeFormat("en-IN", {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,

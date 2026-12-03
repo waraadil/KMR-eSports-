@@ -12,6 +12,7 @@ import Navbar from "@/components/site/Navbar";
 import RefreshOnFocus from "@/components/site/RefreshOnFocus";
 import Footer from "@/components/site/Footer";
 import ServiceWorker from "@/components/site/ServiceWorker";
+import NativeBridge from "@/components/site/NativeBridge";
 
 export const metadata: Metadata = {
   title: {
@@ -40,8 +41,8 @@ export const viewport: Viewport = {
   themeColor: "#07070c",
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  // C17: allow zoom (a11y); `min-width:0` + 16px inputs + `overflow-x` handle layout.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Footer />
         <ServiceWorker />
         <RefreshOnFocus />
+        <NativeBridge />
       </body>
     </html>
   );

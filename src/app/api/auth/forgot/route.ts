@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { forgotPasswordSchema } from "@/lib/validators";
-import { handleRouteError } from "@/lib/api";
+import { handleRouteError, jsonError } from "@/lib/api";
 import { createPasswordReset } from "@/lib/resets";
 import { notifyAdmins } from "@/lib/notify";
 import { emailEnabled, sendEmail } from "@/lib/email";
+import { clientIp, rateLimit } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,19 @@ const GENERIC =
  */
 export async function POST(req: NextRequest) {
   try {
+    // Each attempt mints a token, may send an email and (without email
+    // configured) pings every admin — so cap it hard per IP.
+    if (!(await rateLimit(`forgot:${clientIp(req)}`, 5, 300_000))) {
+      return jsonError("Too many attempts. Try again in a few minutes.", 429);
+    }
     const body = forgotPasswordSchema.parse(await req.json());
     const db = getDb();
 
+    // Emails are stored lowercased at registration — match case-insensitively;
+    // username matching stays case-insensitive too (schema stores as typed).
     const user = await db
-      .prepare("SELECT id, email, username FROM users WHERE email = ? OR username = ?")
-      .get<{ id: string; email: string; username: string }>(body.identifier, body.identifier);
+      .prepare("SELECT id, email, username FROM users WHERE lower(email) = ? OR username = ? COLLATE NOCASE")
+      .get<{ id: string; email: string; username: string }>(body.identifier.toLowerCase(), body.identifier);
 
     if (user) {
       const { rawToken } = await createPasswordReset(db, user.id, "self");
@@ -41,15 +49,21 @@ export async function POST(req: NextRequest) {
            <p>If it wasn't you, ignore this mail — your password stays unchanged.</p>`
         );
       }
-      await notifyAdmins(
-        db,
-        "Password reset requested",
-        `${user.username} (${user.email}) asked for a password reset. Verify them and share a reset link from the support console.`,
-        "support"
-      );
+      // Without email, the link only exists here — ping admins so they can
+      // share it manually. With email configured the player gets the link
+      // directly and admins aren't spammed on every request.
+      if (!emailEnabled()) {
+        await notifyAdmins(
+          db,
+          "Password reset requested",
+          `${user.username} (${user.email}) asked for a password reset. Verify them and share a reset link from the support console.`,
+          "support"
+        );
+      }
     }
 
-    return NextResponse.json({ ok: true, message: GENERIC, emailed: Boolean(user && emailEnabled()) });
+    // Constant response — never reveal whether an account exists or email is on.
+    return NextResponse.json({ ok: true, message: GENERIC });
   } catch (err) {
     return handleRouteError(err);
   }

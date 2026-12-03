@@ -43,6 +43,19 @@ npm run dev
    - `DATABASE_URL` + `DATABASE_AUTH_TOKEN` = from a free [Turso](https://turso.tech) database (see below)
 4. Deploy. The app creates its tables and seeds the catalog automatically on first request. Every push to `main` auto-deploys afterwards.
 
+> Production runs over HTTPS, so secure session cookies work as designed — leave `KMR_INSECURE_HTTP` **unset** on Vercel. `AUTH_SECRET` is required: the app refuses to sign sessions without it in production.
+
+### Point the Android app at it
+
+Once the site is live, rebuild the Capacitor shell against it (see `ANDROID.md`):
+
+```bash
+KMR_WEB_URL=https://your-domain.vercel.app npm run cap:sync
+npm run android:build:arm64     # or android:build on x86-64 hosts
+```
+
+The APK then loads the hosted app; no `KMR_CLEARTEXT` needed for HTTPS.
+
 **Why Turso:** serverless instances each get a throwaway filesystem, so accounts registered on one instance would vanish on the next request (this was the "login doesn't work" bug). Turso hosts the same SQLite engine remotely — one persistent database shared by every instance, zero code dialect changes. Create it in ~3 minutes:
 
 ```bash
@@ -64,7 +77,7 @@ Accounts: one admin is seeded (`admin@kmr.gg` by default — override with the `
 
 1. Create a Razorpay account → get **Key ID** and **Key Secret**.
 2. Copy `.env.example` to `.env.local` and fill in `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `NEXT_PUBLIC_RAZORPAY_KEY_ID`, plus a strong `AUTH_SECRET`.
-3. (Optional) Add a webhook in the Razorpay dashboard pointing to `/api/payments/webhook` and set `RAZORPAY_WEBHOOK_SECRET`.
+3. Add a webhook in the Razorpay dashboard: URL `https://<your-domain>/api/payments/webhook`, copy the signing secret into `RAZORPAY_WEBHOOK_SECRET`. This is what grants the slot if a player pays and closes the tab before checkout returns.
 4. Redeploy/restart — the checkout automatically switches from sandbox to the real gateway (UPI, cards, netbanking via Razorpay Checkout).
 
 ## Google sign-in

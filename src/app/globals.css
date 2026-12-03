@@ -138,6 +138,16 @@ html, body { overflow-x: clip; }
 
 .hairline { border-color: rgba(255,255,255,.08); }
 
+/* ------- edge-to-edge / notch safety (Capacitor, C17) -------
+   Android runs EdgeToEdge.enable() with viewport-fit=cover, so fixed chrome
+   would otherwise sit under the status bar. env() resolves to 0 on desktop. */
+header.fixed {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+body {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* ------- hero grid + noise ------- */
 .bg-grid {
   background-image:
