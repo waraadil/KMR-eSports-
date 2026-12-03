@@ -8,17 +8,9 @@ import {
   exchangeCodeForProfile,
   readOAuthState,
 } from "@/lib/google";
+import { randomAvatarColor, safeNextPath } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-
-const AVATAR_COLORS = [
-  "#d8ff3e", "#fb7185", "#38bdf8", "#a78bfa", "#fbbf24", "#4ade80",
-  "#f97316", "#e879f9", "#22d3ee", "#facc15", "#f87171", "#34d399",
-];
-
-function sanitizeNext(raw: string | undefined): string {
-  return raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
-}
 
 /** Step 2: Google sends the user back here with a code. */
 export async function GET(req: NextRequest) {
@@ -77,15 +69,15 @@ export async function GET(req: NextRequest) {
           profile.email,
           username,
           bcrypt.hashSync(crypto.randomBytes(18).toString("hex"), 10),
-          AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+          randomAvatarColor(),
           nowIso()
         );
       user = { id, username, role: "PLAYER" };
     }
 
-    await createSession({ id: user.id, username: user.username, role: user.role });
+    await createSession({ id: user.id, username: user.username, role: user.role }, { secure: origin.startsWith("https://") });
 
-    const res = NextResponse.redirect(new URL(sanitizeNext(state.next), origin));
+    const res = NextResponse.redirect(new URL(safeNextPath(state.next), origin));
     res.cookies.delete(GOOGLE_STATE_COOKIE);
     return res;
   } catch (err) {

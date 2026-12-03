@@ -1,4 +1,5 @@
 import { getDb, newId, nowIso } from "@/db";
+import { notifyUsers } from "@/lib/notify";
 import type { TournamentWithMeta } from "@/db/queries";
 
 export class RegistrationError extends Error {
@@ -36,39 +37,35 @@ export async function completeRegistration(opts: {
       .get(tournament.id, userId);
     if (existing) throw new RegistrationError("You already have a slot in this tournament.", 409);
 
-    const filled = (
-      (await tx
-        .prepare(
-          "SELECT COUNT(*) c FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'"
-        )
-        .get<{ c: number }>(tournament.id))!
-    ).c;
-    if (filled >= tournament.max_slots) {
+    const id = newId("reg");
+    // Atomic capacity check + insert (C4): one statement can't overbook,
+    // even across serverless instances sharing a remote DB.
+    const inserted = await tx
+      .prepare(
+        `INSERT INTO registrations (id, tournament_id, user_id, team_name, ign, status, created_at)
+         SELECT ?, ?, ?, ?, ?, 'CONFIRMED', ?
+         WHERE (SELECT COUNT(*) FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED') < ?`
+      )
+      .run(id, tournament.id, userId, teamName || null, ign, nowIso(), tournament.id, tournament.max_slots)
+      .catch((err: unknown) => {
+        // UNIQUE(tournament_id, user_id) → already registered (C13)
+        const msg = err instanceof Error ? err.message : String(err);
+        if (/unique|constraint/i.test(msg)) throw new RegistrationError("You already have a slot in this tournament.", 409);
+        throw err;
+      });
+    if (inserted.changes !== 1) {
       throw new RegistrationError("Lobby is full — all slots are taken.", 409);
     }
 
-    const id = newId("reg");
-    await tx
-      .prepare(
-        `INSERT INTO registrations (id, tournament_id, user_id, team_name, ign, status, created_at)
-         VALUES (?, ?, ?, ?, ?, 'CONFIRMED', ?)`
-      )
-      .run(id, tournament.id, userId, teamName || null, ign, nowIso());
-
-    await tx
-      .prepare(
-        `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at)
-         VALUES (?, ?, ?, ?, 'tournament', 0, ?)`
-      )
-      .run(
-        newId("ntf"),
-        userId,
-        `You're in — ${tournament.title}`,
-        tournament.status === "LIVE"
-          ? "The lobby is live. Room details are on the tournament page — get in now!"
-          : "Slot locked. Room ID & password appear on the tournament page 15 minutes before start.",
-        nowIso()
-      );
+    await notifyUsers(
+      tx,
+      [userId],
+      `You're in — ${tournament.title}`,
+      tournament.status === "LIVE"
+        ? "The lobby is live. Room details are on the tournament page — get in now!"
+        : "Slot locked. Room ID & password appear on the tournament page 15 minutes before start.",
+      "tournament"
+    );
 
     return { registrationId: id };
   });

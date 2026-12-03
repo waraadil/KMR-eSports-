@@ -27,9 +27,15 @@ export function checkPassword(password: string, hash: string): boolean {
   }
 }
 
-export async function createSession(user: { id: string; username: string; role: SafeUser["role"] }) {
+export async function createSession(
+  user: { id: string; username: string; role: SafeUser["role"] },
+  opts?: { secure?: boolean }
+) {
   const token = await signSession({ sub: user.id, username: user.username, role: user.role });
-  cookies().set(SESSION_COOKIE, token, sessionCookieOptions);
+  // C9 full: `secure` reflects the actual transport (caller passes req protocol),
+  // falling back to the env default; KMR_INSECURE_HTTP always forces it off.
+  const secure = (opts?.secure || sessionCookieOptions.secure) && process.env.KMR_INSECURE_HTTP !== "1";
+  cookies().set(SESSION_COOKIE, token, { ...sessionCookieOptions, secure });
 }
 
 export function destroySession() {

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KMR eSports</string>
+    <string name="title_activity_main">KMR eSports</string>
+    <string name="package_name">gg.kmr.esports</string>
+    <string name="custom_url_scheme">gg.kmr.esports</string>
+</resources>

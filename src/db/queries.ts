@@ -58,10 +58,6 @@ export function listGames(): Promise<Game[]> {
   return getDb().prepare("SELECT * FROM games WHERE active = 1 ORDER BY name").all<Game>();
 }
 
-export function getGameBySlug(slug: string): Promise<Game | undefined> {
-  return getDb().prepare("SELECT * FROM games WHERE slug = ?").get<Game>(slug);
-}
-
 export function listTournaments(filters?: {
   status?: string;
   game?: string;

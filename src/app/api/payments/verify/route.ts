@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, newId, nowIso } from "@/db";
+import { getDb, nowIso } from "@/db";
 import { getTournamentById } from "@/db/queries";
 import { getSession } from "@/lib/auth";
 import { verifyGatewaySignature } from "@/lib/payments";
 import { completeRegistration, RegistrationError } from "@/lib/registration";
-import { handleRouteError, jsonError } from "@/lib/api";
+import { handleRouteError, HttpError, jsonError } from "@/lib/api";
+import { notifyUsers } from "@/lib/notify";
 import { clientIp, rateLimit } from "@/lib/ratelimit";
 import { z } from "zod";
 
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session) return jsonError("Session expired. Log in again.", 401);
-    if (!rateLimit(`verify:${clientIp(req)}`, 20, 60_000)) {
+    if (!(await rateLimit(`verify:${clientIp(req)}`, 20, 60_000))) {
       return jsonError("Too many attempts. Wait a moment.", 429);
     }
 
@@ -50,6 +51,15 @@ export async function POST(req: NextRequest) {
 
     if (payment.status === "PAID") {
       return NextResponse.json({ ok: true, alreadyProcessed: true });
+    }
+
+    // Sandbox orders must never grant a paid slot in production (C1).
+    if (
+      payment.gateway === "mock" &&
+      process.env.NODE_ENV === "production" &&
+      process.env.PAYMENTS_MOCK !== "1"
+    ) {
+      return jsonError("Payments are not configured — real checkout is required.", 503);
     }
 
     const valid = verifyGatewaySignature({
@@ -68,11 +78,30 @@ export async function POST(req: NextRequest) {
 
     const meta = JSON.parse(payment.meta || "{}") as { ign?: string; teamName?: string | null };
 
+    // The webhook may settle the same payment concurrently: claim it with a
+    // status guard so only one path registers the slot, and never refund a
+    // payment whose slot already exists.
+    const markPaid = async (tx: typeof db) =>
+      tx
+        .prepare(
+          "UPDATE payments SET status = 'PAID', gateway_payment_id = ?, signature = ?, paid_at = ? WHERE id = ? AND status = 'CREATED'"
+        )
+        .run(body.paymentId, body.signature, nowIso(), payment.id);
+    const slotExists = async (h: typeof db = db) =>
+      Boolean(
+        await h
+          .prepare("SELECT id FROM registrations WHERE tournament_id = ? AND user_id = ? AND status = 'CONFIRMED'")
+          .get(payment.tournament_id, session.sub)
+      );
+
     try {
       await db.transaction(async (tx) => {
-        await tx.prepare(
-          "UPDATE payments SET status = 'PAID', gateway_payment_id = ?, signature = ?, paid_at = ? WHERE id = ?"
-        ).run(body.paymentId, body.signature, nowIso(), payment.id);
+        const claimed = await markPaid(tx);
+        if (claimed.changes !== 1) {
+          // Webhook already settled it — success iff the slot exists.
+          if (await slotExists(tx)) return;
+          throw new HttpError("Payment is being processed — refresh in a moment.", 409);
+        }
 
         await completeRegistration({
           tournament,
@@ -82,21 +111,27 @@ export async function POST(req: NextRequest) {
           teamName: meta.teamName,
         });
 
-        await tx.prepare(
-          `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at)
-           VALUES (?, ?, ?, ?, 'payment', 0, ?)`
-        ).run(
-          newId("ntf"),
-          session.sub,
+        await notifyUsers(
+          tx,
+          [session.sub],
           "Payment successful",
           `${(payment.amount / 100).toLocaleString("en-IN", { style: "currency", currency: "INR" })} paid for ${tournament.title}. Order ${payment.order_id.slice(-8)}.`,
-          nowIso()
+          "payment"
         );
       });
     } catch (err) {
       if (err instanceof RegistrationError) {
+        if (await slotExists()) {
+          // Slot already granted (webhook won) — money is good, not a refund.
+          await markPaid(db);
+          return NextResponse.json({ ok: true, alreadyProcessed: true, slug: tournament.slug });
+        }
         // Payment succeeded but the lobby filled meanwhile — auto-refund path.
-        await db.prepare("UPDATE payments SET status = 'REFUNDED' WHERE id = ?").run(payment.id);
+        // The tx rolled back (payment is back at CREATED), so accept either
+        // pre-settlement state but never clobber an unrelated status.
+        await db
+          .prepare("UPDATE payments SET status = 'REFUNDED' WHERE id = ? AND status IN ('CREATED', 'PAID')")
+          .run(payment.id);
         throw err;
       }
       throw err;

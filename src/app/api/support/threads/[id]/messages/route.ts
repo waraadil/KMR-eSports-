@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { supportMessageSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { notifyAdmins, notifyUsers } from "@/lib/notify";
+import { rateLimit } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   try {
     const session = await getSession();
     if (!session) return jsonError("Log in to reply.", 401);
+    if (!(await rateLimit(`support-msg:${session.sub}`, 30, 60_000))) {
+      return jsonError("Too many messages — slow down a moment.", 429);
+    }
     const body = supportMessageSchema.parse(await req.json());
     const db = getDb();
 

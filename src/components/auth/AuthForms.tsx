@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2 } from "lucide-react";
+import { safeNextPath } from "@/lib/utils";
 
 const OAUTH_ERRORS: Record<string, string> = {
   google_off: "Google sign-in isn't enabled yet — use email.",
@@ -48,7 +49,7 @@ export function LoginForm({ googleEnabled = false }: { googleEnabled?: boolean }
   const params = useSearchParams();
   const rawNext = params.get("next") || "/dashboard";
   // Only allow same-origin paths — never an external URL.
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/dashboard";
+  const next = safeNextPath(rawNext);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

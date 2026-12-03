@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, newId, nowIso } from "@/db";
 import { getSession } from "@/lib/auth";
 import { resultsSchema } from "@/lib/validators";
-import { handleRouteError, jsonError } from "@/lib/api";
+import { handleRouteError, HttpError, jsonError } from "@/lib/api";
+import { notifyUsers } from "@/lib/notify";
 import { placementPoints, killPoints, CURRENT_SEASON } from "@/lib/points";
 import { formatINR } from "@/lib/format";
 
@@ -36,11 +37,34 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return jsonError("Results already published for this tournament.", 409);
     }
 
+    // Every scored player must actually hold a confirmed slot — otherwise a
+    // typo'd userId would mint leaderboard rows and wallet credits for a
+    // stranger (or a player from another lobby).
+    const participants = await db
+      .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
+      .all<{ user_id: string }>(params.id);
+    const confirmed = new Set(participants.map((p) => p.user_id));
+    for (const r of body.results) {
+      if (!confirmed.has(r.userId)) {
+        return jsonError("Every scored player must be a confirmed participant of this tournament.", 400);
+      }
+    }
+
     const breakdown = JSON.parse(tournament.prize_breakdown || "[]") as PrizeSlice[];
     const mvpSlice = breakdown.find((b) => b.place.toUpperCase() === "MVP");
     const mvp = mvpSlice ? [...body.results].sort((a, b) => b.kills - a.kills)[0] : null;
 
     await db.transaction(async (tx) => {
+      // M2: claim completion FIRST, atomically. If another request already
+      // published results, changes === 1 fails and this whole tx (prizes,
+      // notifications) rolls back — no double payout.
+      const claimed = await tx
+        .prepare("UPDATE tournaments SET status = 'COMPLETED', ends_at = ? WHERE id = ? AND status <> 'COMPLETED'")
+        .run(nowIso(), params.id);
+      if (claimed.changes !== 1) {
+        throw new HttpError("Results already published for this tournament.", 409);
+      }
+
       for (const r of body.results) {
         const pp = placementPoints(r.placement);
         const kp = killPoints(r.kills);
@@ -74,18 +98,15 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
               `INSERT INTO wallet_transactions (id, user_id, amount, type, note, created_at) VALUES (?, ?, ?, 'PRIZE_CREDIT', ?, ?)`
             )
             .run(newId("wtx"), r.userId, prize, `${ordinal(r.placement ?? 0)} place — ${tournament.title}`, nowIso());
-          await tx
-            .prepare(
-              `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at) VALUES (?, ?, ?, ?, 'prize', 0, ?)`
-            )
-            .run(
-              newId("ntf"), r.userId, "Prize credited",
-              `${formatINR(prize)} from ${tournament.title} hit your KMR wallet. GG!`, nowIso()
-            );
+          await notifyUsers(
+            tx,
+            [r.userId],
+            "Prize credited",
+            `${formatINR(prize)} from ${tournament.title} hit your KMR wallet. GG!`,
+            "prize"
+          );
         }
       }
-
-      await tx.prepare("UPDATE tournaments SET status = 'COMPLETED', ends_at = ? WHERE id = ?").run(nowIso(), params.id);
 
       // notify everyone else who played
       const others = body.results.length
@@ -99,14 +120,13 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
             .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
             .all<{ user_id: string }>(params.id);
       for (const o of others) {
-        await tx
-          .prepare(
-            `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at) VALUES (?, ?, ?, ?, 'tournament', 0, ?)`
-          )
-          .run(
-            newId("ntf"), o.user_id, "Results published",
-            `${tournament.title} has wrapped. Check the points table on the tournament page.`, nowIso()
-          );
+        await notifyUsers(
+          tx,
+          [o.user_id],
+          "Results published",
+          `${tournament.title} has wrapped. Check the points table on the tournament page.`,
+          "tournament"
+        );
       }
     });
 

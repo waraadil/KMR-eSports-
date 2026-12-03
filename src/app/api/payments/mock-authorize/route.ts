@@ -25,6 +25,10 @@ export async function POST(req: NextRequest) {
   if (!payment || payment.user_id !== session.sub) return jsonError("Unknown order.", 404);
   if (payment.gateway !== "mock") return jsonError("Not a mock order.", 400);
   if (payment.status !== "CREATED") return jsonError("Order already processed.", 409);
+  // Never let the sandbox mint a real payment in production (C1).
+  if (process.env.NODE_ENV === "production" && process.env.PAYMENTS_MOCK !== "1") {
+    return jsonError("Payments are not configured — real checkout is required.", 503);
+  }
 
   // simulate bank-side processing latency
   await new Promise((r) => setTimeout(r, 900));

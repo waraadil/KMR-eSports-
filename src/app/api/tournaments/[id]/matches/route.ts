@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, newId, nowIso } from "@/db";
+import { getDb, newId } from "@/db";
 import { getSession } from "@/lib/auth";
 import { matchCreateSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";

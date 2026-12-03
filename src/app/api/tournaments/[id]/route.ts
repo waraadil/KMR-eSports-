@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, newId, nowIso } from "@/db";
+import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
 import { handleRouteError, jsonError } from "@/lib/api";
+import { notifyUsers } from "@/lib/notify";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const effectiveRoomId = body.roomId !== undefined ? body.roomId : tournament.room_id;
     if (body.notifyRoom && !effectiveRoomId) {
       return jsonError("Set a room ID before publishing the lobby.", 400);
+    }
+
+    // C16: completion is only reachable via results/finalize (which settle
+    // standings + prizes), never a bare status flip.
+    if (body.status === "COMPLETED") {
+      return jsonError("Publish results to complete a tournament.", 409);
     }
 
     const sets: string[] = [];
@@ -69,18 +76,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
           .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
           .all<{ user_id: string }>(params.id);
         for (const r of regs) {
-          await tx
-            .prepare(
-              `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at)
-               VALUES (?, ?, ?, ?, 'tournament', 0, ?)`
-            )
-            .run(
-              newId("ntf"),
-              r.user_id,
-              "Lobby is open",
-              `${tournament.title} — the room is set. Room ID: ${effectiveRoomId}. Grab the password on the tournament page and join the lobby.`,
-              nowIso()
-            );
+          await notifyUsers(
+            tx,
+            [r.user_id],
+            "Lobby is open",
+            `${tournament.title} — the room is set. Room ID: ${effectiveRoomId}. Grab the password on the tournament page and join the lobby.`,
+            "tournament"
+          );
         }
       }
     });
@@ -95,12 +97,25 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const session = await getSession();
-    if (!session || (session.role !== "ADMIN" && session.role !== "ORGANIZER")) {
-      return jsonError("Organizer access required.", 403);
+    // C8: hard delete is admin-only...
+    if (!session || session.role !== "ADMIN") {
+      return jsonError("Admin access required.", 403);
     }
     const db = getDb();
-    const t = await db.prepare("SELECT id FROM tournaments WHERE id = ?").get(params.id);
+    const t = await db
+      .prepare("SELECT id, status FROM tournaments WHERE id = ?")
+      .get<{ id: string; status: string }>(params.id);
     if (!t) return jsonError("Tournament not found.", 404);
+    // ...and refused once money moved or results are published (no audit loss / prize clawback).
+    if (t.status === "COMPLETED") {
+      return jsonError("Cannot delete a completed tournament.", 409);
+    }
+    const money = await db
+      .prepare("SELECT COUNT(*) c FROM payments WHERE tournament_id = ?")
+      .get<{ c: number }>(params.id);
+    if ((money?.c ?? 0) > 0) {
+      return jsonError("Cannot delete a tournament that has payment records.", 409);
+    }
 
     await db.transaction(async (tx) => {
       // per-map scores hang off matches, not the tournament — remove first
@@ -112,7 +127,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
       await tx.prepare("DELETE FROM matches WHERE tournament_id = ?").run(params.id);
       await tx.prepare("DELETE FROM registrations WHERE tournament_id = ?").run(params.id);
       await tx.prepare("DELETE FROM leaderboard_entries WHERE tournament_id = ?").run(params.id);
-      await tx.prepare("DELETE FROM payments WHERE tournament_id = ?").run(params.id);
+      // payments blocked above; nothing to delete. wallet audit is untouched.
       await tx.prepare("DELETE FROM tournaments WHERE id = ?").run(params.id);
     });
 

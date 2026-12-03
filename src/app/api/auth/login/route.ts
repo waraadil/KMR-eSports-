@@ -9,14 +9,14 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    if (!rateLimit(`login:${clientIp(req)}`, 10, 60_000)) {
+    if (!(await rateLimit(`login:${clientIp(req)}`, 10, 60_000))) {
       return jsonError("Too many attempts. Wait a minute and retry.", 429);
     }
     const body = loginSchema.parse(await req.json());
     const db = getDb();
 
     const user = await db
-      .prepare("SELECT * FROM users WHERE email = ? OR username = ?")
+      .prepare("SELECT * FROM users WHERE email = ? OR username = ? COLLATE NOCASE")
       .get<{ id: string; username: string; role: "PLAYER" | "ORGANIZER" | "ADMIN"; password_hash: string }>(
         body.identifier.toLowerCase(),
         body.identifier
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       return jsonError("Invalid credentials. Check your details and retry.", 401);
     }
 
-    await createSession({ id: user.id, username: user.username, role: user.role });
+    await createSession({ id: user.id, username: user.username, role: user.role }, { secure: req.nextUrl.protocol === "https:" });
     return NextResponse.json({ ok: true, username: user.username, role: user.role });
   } catch (err) {
     return handleRouteError(err);

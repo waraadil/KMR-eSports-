@@ -25,10 +25,6 @@ export function killPoints(kills: number | null | undefined): number {
   return (kills ?? 0) * KILL_POINT;
 }
 
-export function totalPoints(placement: number | null, kills: number | null, bonus = 0): number {
-  return placementPoints(placement) + killPoints(kills) + bonus;
-}
-
 export const CURRENT_SEASON = "Season 07";
 
 export const RANK_TIERS = [

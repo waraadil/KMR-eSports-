@@ -5,7 +5,6 @@ import Section from "@/components/site/Section";
 import Reveal, { Stagger, StaggerItem } from "@/components/motion/Reveal";
 import TournamentCard from "@/components/tournaments/TournamentCard";
 import { listGames, listTournaments } from "@/db/queries";
-import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 

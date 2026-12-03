@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, newId, nowIso } from "@/db";
 import { getSession } from "@/lib/auth";
 import { handleRouteError, jsonError } from "@/lib/api";
+import { notifyUsers } from "@/lib/notify";
 import { formatINR } from "@/lib/format";
 import { z } from "zod";
 
@@ -56,10 +57,12 @@ export async function POST(req: NextRequest) {
     if (!w) return jsonError("Withdrawal not found.", 404);
     if (w.status !== "PENDING") return jsonError("Already processed.", 409);
 
-    await db.transaction(async (tx) => {
-      await tx
-        .prepare("UPDATE withdrawals SET status = ?, note = ?, processed_at = ? WHERE id = ?")
+    const settled = await db.transaction(async (tx) => {
+      // Atomically claim the PENDING row (C3): concurrent settles can't double-refund.
+      const upd = await tx
+        .prepare("UPDATE withdrawals SET status = ?, note = ?, processed_at = ? WHERE id = ? AND status = 'PENDING'")
         .run(body.action, body.note ?? "", nowIso(), w.id);
+      if (upd.changes !== 1) return false;
 
       if (body.action === "REJECTED") {
         await tx
@@ -73,22 +76,19 @@ export async function POST(req: NextRequest) {
           .run(newId("wtx"), w.user_id, w.amount, nowIso());
       }
 
-      await tx
-        .prepare(
-          `INSERT INTO notifications (id, user_id, title, body, kind, read, created_at)
-           VALUES (?, ?, ?, ?, 'payment', 0, ?)`
-        )
-        .run(
-          newId("ntf"),
-          w.user_id,
-          body.action === "PAID" ? "Withdrawal paid" : "Withdrawal rejected",
-          body.action === "PAID"
-            ? `${formatINR(w.amount)} was sent to ${w.upi_id}. Check your bank/UPI app.`
-            : `${formatINR(w.amount)} withdrawal to ${w.upi_id} was rejected and refunded to your KMR wallet.`,
-          nowIso()
-        );
+      await notifyUsers(
+        tx,
+        [w.user_id],
+        body.action === "PAID" ? "Withdrawal paid" : "Withdrawal rejected",
+        body.action === "PAID"
+          ? `${formatINR(w.amount)} was sent to ${w.upi_id}. Check your bank/UPI app.`
+          : `${formatINR(w.amount)} withdrawal to ${w.upi_id} was rejected and refunded to your KMR wallet.`,
+        "payment"
+      );
+      return true;
     });
 
+    if (!settled) return jsonError("Already processed.", 409);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleRouteError(err);

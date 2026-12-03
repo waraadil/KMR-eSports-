@@ -91,11 +91,6 @@ export class Db {
     return new Stmt(async (s) => (await this.clientReady).execute(s), sql);
   }
 
-  /** Execute one or more semicolon-separated statements (DDL, pragmas). */
-  async exec(sql: string): Promise<void> {
-    await (await this.clientReady).executeMultiple(sql);
-  }
-
   /**
    * Async serialised transaction. Nested calls (inside another transaction's
    * async context) reuse the ambient transaction. In-process transactions are
