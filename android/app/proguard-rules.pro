@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---- KMR eSports release rules ----
+
+# Capacitor's JS bridge calls Java methods BY NAME from page JavaScript
+# (MessageHandler, CapacitorHttp/Cookies) — renaming or stripping them would
+# silently kill the native bridge in release builds.
+-keepattributes JavascriptInterface
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Readable stack traces for release crash reports.
+-keepattributes SourceFile,LineNumberTable
