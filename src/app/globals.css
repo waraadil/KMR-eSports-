@@ -181,6 +181,105 @@ body {
 /* thin ticker divider */
 .tick { font-family: var(--font-tech); }
 
+/* ------- branded app intro (animated splash) -------
+   Server-rendered overlay on full document loads. The CSS animation is the
+   source of truth for dismissal — it works before JS hydrates; JS only
+   records session state (see AppIntro.tsx). */
+.app-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #07070c;
+  pointer-events: none;
+  animation: app-intro-out .5s cubic-bezier(.4, 0, .2, 1) 1.6s forwards;
+}
+html.no-intro .app-intro { display: none; }
+
+.intro-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.intro-halo {
+  position: absolute;
+  top: -58px;
+  left: 50%;
+  width: 260px;
+  height: 260px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, rgba(216, 255, 62, .16), transparent 65%);
+  opacity: 0;
+  animation: intro-fade .9s ease .35s forwards;
+}
+.intro-mark {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  opacity: 0;
+  transform: scale(.86);
+  animation: intro-pop .7s cubic-bezier(.22, 1, .36, 1) .05s forwards;
+}
+.intro-hex {
+  fill: none;
+  stroke: #d8ff3e;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: intro-draw .75s cubic-bezier(.65, 0, .35, 1) .15s forwards;
+}
+.intro-k {
+  fill: none;
+  stroke: #d8ff3e;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: intro-draw .5s cubic-bezier(.65, 0, .35, 1) .55s forwards;
+}
+.intro-word {
+  margin-top: 22px;
+  color: #fff;
+  letter-spacing: -.02em;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: intro-up .6s cubic-bezier(.22, 1, .36,1) .7s forwards;
+}
+.intro-bar {
+  width: 120px;
+  height: 2px;
+  margin-top: 16px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #d8ff3e, transparent);
+  transform: scaleX(0);
+  animation: intro-bar .9s cubic-bezier(.65, 0, .35, 1) .75s forwards;
+}
+@keyframes app-intro-out { to { opacity: 0; visibility: hidden; } }
+@keyframes intro-fade { to { opacity: 1; } }
+@keyframes intro-pop { to { opacity: 1; transform: scale(1); } }
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
+@keyframes intro-up { to { opacity: 1; transform: translateY(0); } }
+@keyframes intro-bar { to { transform: scaleX(1); } }
+
+/* ------- skeleton loader (route streaming) ------- */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .05);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .07), transparent);
+  animation: sk-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes sk-shimmer { to { transform: translateX(100%); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
@@ -188,4 +287,5 @@ body {
     transition-duration: .01ms !important;
   }
   html { scroll-behavior: auto; }
+  .app-intro { display: none; }
 }

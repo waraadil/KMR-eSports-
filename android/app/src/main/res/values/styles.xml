@@ -15,14 +15,14 @@
         <item name="android:background">@null</item>
     </style>
 
-    <!-- Cold-start theme: brand-dark splash (the core-splashscreen compat
-         drawable reads windowSplashScreen* below on API 26-30, the system
-         splash reads them on API 31+), then the WebView loads over the same
-         #07070C so there is no white flash anywhere in the launch sequence. -->
+    <!-- Cold-start theme: brand-dark splash. windowSplashScreen* is read by
+         the system splash on API 31+ and by the core-splashscreen compat
+         drawable (the inherited android:windowBackground) on API 26-30, so
+         every Android version gets the same #07070C + hexagon-K surface.
+         MainActivity holds this splash until the remote page has loaded. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/kmr_splash_background</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/kmr_splash_icon</item>
-        <item name="android:windowBackground">@color/kmr_splash_background</item>
         <item name="android:background">@color/kmr_splash_background</item>
     </style>
 </resources>
