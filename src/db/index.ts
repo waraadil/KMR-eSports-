@@ -57,11 +57,11 @@ class Stmt {
     const t0 = Date.now();
     try {
       const rs = await this.execFn(s);
-      const stmtArgs = typeof s === "string" ? "(raw)" : JSON.stringify(s.args)?.slice(0, 160);
-      __dbgLog.push(`OK ${Date.now() - t0}ms rows=${rs.rows.length} aff=${rs.rowsAffected} :: ${__short(this.sql)} :: args=${stmtArgs}`);
+      const shape = JSON.stringify(rs).slice(0, 260);
+      __dbgLog.push(`OK@${t0} ${Date.now() - t0}ms rows=${rs.rows.length} aff=${rs.rowsAffected} cols=${(rs as { columns?: string[] }).columns?.length ?? "?"} :: ${__short(this.sql)} :: args=${typeof s === "string" ? "(raw)" : JSON.stringify(s.args)?.slice(0, 120)} :: shape=${shape}`);
       return rs;
     } catch (e) {
-      __dbgLog.push(`ERR ${Date.now() - t0}ms ${e instanceof Error ? e.message : String(e)} :: ${__short(this.sql)}`);
+      __dbgLog.push(`ERR@${t0} ${Date.now() - t0}ms ${e instanceof Error ? e.message : String(e)} :: ${__short(this.sql)}`);
       throw e;
     }
   }
