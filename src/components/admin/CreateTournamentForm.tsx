@@ -47,7 +47,7 @@ export default function CreateTournamentForm({ games }: { games: Game[] }) {
           entryFeePaise: Math.round(parseFloat(form.entryFee || "0") * 100),
           prizePoolPaise: Math.round(parseFloat(form.prizePool || "0") * 100),
           maxSlots: parseInt(form.maxSlots || "0", 10),
-          startsAt: form.startsAt,
+          startsAt: new Date(form.startsAt).toISOString(),
           rules: rules.map((r) => r.trim()).filter(Boolean),
           featured: form.featured,
         }),
