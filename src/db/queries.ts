@@ -96,13 +96,15 @@ export function listTournaments(filters?: {
   const t0 = Date.now();
   return (async () => {
     const rows = await getDb().prepare(__sql).all<TournamentWithMeta>(...params);
-    let rawN = -1;
-    try {
-      const { getRawClient } = await import("./index");
-      const rc = await getRawClient();
-      rawN = (await rc.execute(__sql)).rows.length;
-    } catch { rawN = -2; }
-    __dbgLog.push(`LT ms=${Date.now() - t0} rows=${rows.length} rawInside=${rawN} params=${JSON.stringify(params)} sqlLen=${__sql.length} :: ${__sql}`);
+    const { getRawClient } = await import("./index");
+    const rc = await getRawClient();
+    const sqlRaw = __sql.replace(/\s+/g, " ").trim();
+    const counts = await Promise.all([
+      rc.execute(__sql).then((r) => r.rows.length).catch(() => -1),
+      rc.execute(__sql.trim()).then((r) => r.rows.length).catch(() => -1),
+      rc.execute(sqlRaw).then((r) => r.rows.length).catch(() => -1),
+    ]);
+    __dbgLog.push(`LT ms=${Date.now() - t0} rows=${rows.length} raw=${counts[0]} trim=${counts[1]} norm=${counts[2]} sqlLen=${__sql.length} sql=${JSON.stringify(__sql)}`);
     return rows;
   })();
 }
