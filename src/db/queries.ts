@@ -96,7 +96,13 @@ export function listTournaments(filters?: {
   const t0 = Date.now();
   return (async () => {
     const rows = await getDb().prepare(__sql).all<TournamentWithMeta>(...params);
-    __dbgLog.push(`LT ms=${Date.now() - t0} rows=${rows.length} params=${JSON.stringify(params)} :: ${__sql.replace(/\s+/g, " ").slice(0, 300)}`);
+    let rawN = -1;
+    try {
+      const { getRawClient } = await import("./index");
+      const rc = await getRawClient();
+      rawN = (await rc.execute(__sql)).rows.length;
+    } catch { rawN = -2; }
+    __dbgLog.push(`LT ms=${Date.now() - t0} rows=${rows.length} rawInside=${rawN} params=${JSON.stringify(params)} sqlLen=${__sql.length} :: ${__sql}`);
     return rows;
   })();
 }
