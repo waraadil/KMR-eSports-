@@ -39,20 +39,33 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   // TEMP DEBUG (revert after diagnosis): expose query truth in the payload.
   let dbg = "unset";
   try {
-    const { getDb, getRawClient } = await import("@/db");
+    const { getDb, getRawClient, __dbgLog: L } = await import("@/db");
+    const rawExec = async (label: string, sql: string) => {
+      const t0 = Date.now();
+      const c = await getRawClient();
+      const rs = await c.execute(sql);
+      L.push(`RAWOK@${t0} ${Date.now() - t0}ms rows=${rs.rows.length} cols=${rs.columns.length} :: ${label} :: shape=${JSON.stringify(rs).slice(0, 260)}`);
+      return rs;
+    };
     const d1 = getDb();
     const d2 = getDb();
     const ambient = d1 === d2; // getDb() returns the SAME instance only inside a transaction
 
     const JOIN_SQL = `SELECT COUNT(*) n FROM tournaments t JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED'`;
-    const c = await getRawClient();
-    const rAll = await c.execute("SELECT id, status, game_id FROM tournaments");
+    const BIG_SQL = `SELECT t.*, g.name AS game_name, g.slug AS game_slug, g.cover AS game_cover, g.accent AS game_accent,
+    (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id = t.id AND r.status = 'CONFIRMED') AS filled_slots
+  FROM tournaments t
+  JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED' ORDER BY CASE t.status WHEN 'LIVE' THEN 0 WHEN 'UPCOMING' THEN 1 ELSE 2 END, t.starts_at ASC`;
+
+    const rAll = await rawExec("rawBare", "SELECT id, status, game_id FROM tournaments");
     const rows = rAll.rows.map((x) => {
       const o = x as unknown as { id: string; status: string | null; game_id: string | null };
       return `${o.status ?? "NULL"}/${o.game_id ?? "NULL"}`;
     }).join(",");
-    const rawN = Number((rAll.rows.length));
-    const rawJoin = Number(((await c.execute(JOIN_SQL)).rows[0] as unknown as { n: number }).n);
+    const rawN = rAll.rows.length;
+    const rawBig = await rawExec("rawBig", BIG_SQL);
+    const rawBig2 = await rawExec("rawBig2", BIG_SQL);
+    const rawJoin = Number(((await rawExec("rawJoin", JOIN_SQL)).rows[0] as unknown as { n: number }).n);
     const dbAll = Number(((await d1.prepare("SELECT COUNT(*) n FROM tournaments").get<{ n: number }>())?.n ?? -1));
     const dbJoin = Number(((await d1.prepare(JOIN_SQL).get<{ n: number }>())?.n ?? -1));
 
@@ -64,6 +77,14 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       q: q || undefined,
     });
     const dt = Date.now() - t0;
+    const t1 = Date.now();
+    const again2 = await listTournaments({
+      status: status as "LIVE" | "UPCOMING" | "COMPLETED" | "ALL",
+      game, platform,
+      fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
+      q: q || undefined,
+    });
+    const dt2 = Date.now() - t1;
 
     const u = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || "file";
     let host = "file";
@@ -74,9 +95,13 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       slugs: tournaments.map((x) => x.slug).join(","),
       again: again.length,
       againSlugs: again.map((x) => x.slug).join(","),
-      raw: rawN, rawJoin, dbAll, dbJoin, ambient, dt,
+      again2: again2.length,
+      dt, dt2,
+      raw: rawN, rawBig: rawBig.rows.length, rawBig2: rawBig2.rows.length,
+      rawJoin, dbAll, dbJoin, ambient,
       rows,
       inst: __modInst,
+      local: String(u).startsWith("file:"),
       status, game, platform, fee, q,
       sp: JSON.stringify(searchParams),
       host,
