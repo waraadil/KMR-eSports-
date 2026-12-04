@@ -88,6 +88,7 @@ const txStore = new AsyncLocalStorage<Db>();
 
 /** TEMP DEBUG: per-process log of every statement execution (revert after diagnosis). */
 export const __dbgLog: string[] = [];
+export const __modInst = Math.random().toString(36).slice(2, 8);
 const __clientIds = new WeakMap<object, number>();
 let __clientSeq = 0;
 function __clientTag(c: object): number {
@@ -99,7 +100,7 @@ function __clientTag(c: object): number {
   return n;
 }
 function __short(sql: string): string {
-  return sql.replace(/\s+/g, " ").trim().slice(0, 110);
+  return sql.replace(/\s+/g, " ").trim().slice(0, 400);
 }
 
 /** Minimal structural surface used by the seed (satisfied by Db and BatchDb). */
@@ -180,6 +181,7 @@ let _init: Promise<Client> | null = null;
 
 function init(): Promise<Client> {
   if (_init) return _init;
+  __dbgLog.push(`init#${__modInst} url=${DB_URL.slice(0, 90)} local=${IS_LOCAL_FILE}`);
   _init = (async () => {
     if (IS_LOCAL_FILE) fs.mkdirSync(path.dirname(LOCAL_PATH), { recursive: true });
     const client = createClient({

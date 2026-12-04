@@ -24,7 +24,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   const fee = pick(searchParams, "fee");
   const q = pick(searchParams, "q");
 
-  const { __dbgLog } = await import("@/db");
+  const { __dbgLog, __modInst } = await import("@/db");
   const logMark = __dbgLog.length;
 
   const games = await listGames();
@@ -35,7 +35,6 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
     fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
     q: q || undefined,
   });
-  const logSlice = __dbgLog.slice(logMark);
 
   // TEMP DEBUG (revert after diagnosis): expose query truth in the payload.
   let dbg = "unset";
@@ -72,16 +71,19 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
     dbg = JSON.stringify({
       g: games.length,
       t: tournaments.length,
+      slugs: tournaments.map((x) => x.slug).join(","),
       again: again.length,
+      againSlugs: again.map((x) => x.slug).join(","),
       raw: rawN, rawJoin, dbAll, dbJoin, ambient, dt,
       rows,
+      inst: __modInst,
       status, game, platform, fee, q,
       sp: JSON.stringify(searchParams),
       host,
       pid: process.pid,
       up: Math.round(process.uptime()),
       ts: Date.now(),
-      log: logSlice,
+      log: __dbgLog.slice(logMark),
     });
   } catch (e) {
     dbg = "ERR:" + (e instanceof Error ? e.message : String(e));
