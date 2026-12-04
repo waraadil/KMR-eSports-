@@ -26,6 +26,7 @@ export function formatDateTime(iso: string | null | undefined): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    timeZone: "Asia/Kolkata",
   }).format(new Date(iso));
 }
 
