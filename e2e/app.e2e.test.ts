@@ -381,3 +381,64 @@ describe("rate-limit keying (X-Forwarded-For hardening)", () => {
     expect(fresh.status).toBe(401);
   }, 30_000);
 });
+
+describe("profile (PATCH /api/auth/me)", () => {
+  it("registered user can update name, bio, avatar and password", async () => {
+    const cookie = await register("203.0.113.220");
+    const tag = newTag();
+
+    // update profile fields
+    const res = await call("PATCH", "/api/auth/me", {
+      cookie,
+      origin: BASE,
+      body: {
+        username: tag,
+        bio: "hello world",
+        avatar_color: "#112233",
+        avatar: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      },
+    });
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { ok: boolean; user?: { username: string; bio: string; avatar_color: string; avatar: string | null } };
+    expect(data.ok).toBe(true);
+    expect(data.user?.username).toBe(tag);
+    expect(data.user?.bio).toBe("hello world");
+    expect(data.user?.avatar_color).toBe("#112233");
+    expect(data.user?.avatar).toContain("data:image/png;base64,");
+
+    // GET reflects changes
+    const after = await me(cookie);
+    expect(after.ok).toBe(true);
+
+    // change password then log in with the new one
+    const pw = await call("PATCH", "/api/auth/me", {
+      cookie,
+      origin: BASE,
+      body: { currentPassword: "E2e-passw0rd!", newPassword: "E2e-passw0rd!-2" },
+    });
+    expect(pw.status).toBe(200);
+    const relog = await login("203.0.113.221", tag, "E2e-passw0rd!-2");
+    expect(relog.status).toBe(200);
+
+    // wrong current password rejected
+    const bad = await call("PATCH", "/api/auth/me", {
+      cookie,
+      origin: BASE,
+      body: { currentPassword: "nope", newPassword: "Whatever123" },
+    });
+    expect(bad.status).toBe(403);
+
+    // invalid input rejected
+    const badName = await call("PATCH", "/api/auth/me", { cookie, origin: BASE, body: { username: "a" } });
+    expect(badName.status).toBe(400);
+    const badColor = await call("PATCH", "/api/auth/me", { cookie, origin: BASE, body: { avatar_color: "red" } });
+    expect(badColor.status).toBe(400);
+    const badAvatar = await call("PATCH", "/api/auth/me", { cookie, origin: BASE, body: { avatar: "javascript:alert(1)" } });
+    expect(badAvatar.status).toBe(400);
+  }, 30_000);
+
+  it("rejects unauthenticated profile updates", async () => {
+    const res = await call("PATCH", "/api/auth/me", { origin: BASE, body: { username: "nope123" } });
+    expect(res.status).toBe(401);
+  });
+});

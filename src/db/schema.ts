@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'PLAYER' CHECK (role IN ('PLAYER','ORGANIZER','ADMIN')),
   avatar_color  TEXT NOT NULL DEFAULT '#d8ff3e',
+  avatar        TEXT,
   bio           TEXT NOT NULL DEFAULT '',
   wallet_balance INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT NOT NULL
