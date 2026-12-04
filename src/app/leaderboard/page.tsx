@@ -4,6 +4,7 @@ import Section from "@/components/site/Section";
 import Reveal from "@/components/motion/Reveal";
 import LeaderboardTable from "@/components/leaderboard/LeaderboardTable";
 import { getLeaderboard, listGames } from "@/db/queries";
+import RefreshOnMount from "@/components/site/RefreshOnMount";
 import { CURRENT_SEASON } from "@/lib/points";
 import { Ghost } from "lucide-react";
 
@@ -21,6 +22,7 @@ export default async function LeaderboardPage({
 
   return (
     <PageShell theme="theme-gold">
+      <RefreshOnMount />
       <Section className="pt-36 md:pt-44">
         <Reveal>
           <div className="flex flex-wrap items-end justify-between gap-6">
