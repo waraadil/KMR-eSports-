@@ -10,6 +10,7 @@ export type SafeUser = {
   username: string;
   role: "PLAYER" | "ORGANIZER" | "ADMIN";
   avatar_color: string;
+  avatar: string | null;
   bio: string;
   wallet_balance: number;
   created_at: string;
@@ -67,7 +68,7 @@ export async function getCurrentUser(): Promise<SafeUser | null> {
   const db = getDb();
   const user = await db
     .prepare(
-      "SELECT id, email, username, role, avatar_color, bio, wallet_balance, created_at FROM users WHERE id = ?"
+      "SELECT id, email, username, role, avatar_color, avatar, bio, wallet_balance, created_at FROM users WHERE id = ?"
     )
     .get<SafeUser>(payload.sub);
   return user ?? null;

@@ -159,6 +159,8 @@ function init(): Promise<Client> {
       authToken: DB_AUTH_TOKEN,
     });
     await client.executeMultiple(DDL);
+    // Additive migration: existing DBs predate users.avatar; ignore if already present.
+    try { await client.execute("ALTER TABLE users ADD COLUMN avatar TEXT"); } catch { /* already exists */ }
     await maybeAutoSeed(client);
     return client;
   })();
