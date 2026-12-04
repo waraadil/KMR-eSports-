@@ -3,6 +3,8 @@ import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { notifyUsers } from "@/lib/notify";
+import { lobbyPhase, lobbyRevealAtMs, LOBBY_PUBLISH_WINDOW_MS } from "@/lib/lobby";
+import { timeUntil } from "@/lib/format";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -28,13 +30,41 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const db = getDb();
 
     const tournament = await db
-      .prepare("SELECT id, status, title, room_id FROM tournaments WHERE id = ?")
-      .get<{ id: string; status: string; title: string; room_id: string | null }>(params.id);
+      .prepare("SELECT id, status, title, starts_at, room_id, room_password FROM tournaments WHERE id = ?")
+      .get<{
+        id: string;
+        status: string;
+        title: string;
+        starts_at: string;
+        room_id: string | null;
+        room_password: string | null;
+      }>(params.id);
     if (!tournament) return jsonError("Tournament not found.", 404);
 
     const effectiveRoomId = body.roomId !== undefined ? body.roomId : tournament.room_id;
     if (body.notifyRoom && !effectiveRoomId) {
       return jsonError("Set a room ID before publishing the lobby.", 400);
+    }
+
+    // Lobby timing: credentials (and any push about them) only become
+    // publishable inside the final 20 minutes — earlier they'd sit in the
+    // tray long enough to be scouted. Gate on an actual credential *change*
+    // so stream-only edits, no-op saves and clearing the room still work.
+    const startsAtMs = Date.parse(tournament.starts_at);
+    const phase = Number.isFinite(startsAtMs) ? lobbyPhase(startsAtMs) : "reveal";
+    if (phase === "too_early") {
+      const changedRoomId =
+        body.roomId !== undefined && (body.roomId ?? "") !== (tournament.room_id ?? "");
+      const changedPassword =
+        body.roomPassword !== undefined && (body.roomPassword ?? "") !== (tournament.room_password ?? "");
+      const writesCredentials = (changedRoomId || changedPassword) && Boolean(effectiveRoomId?.trim());
+      if (writesCredentials || body.notifyRoom) {
+        const mins = Math.max(1, Math.ceil((startsAtMs - Date.now()) / 60_000));
+        return jsonError(
+          `Room details unlock ${LOBBY_PUBLISH_WINDOW_MS / 60_000} minutes before the tournament starts (in ~${mins} min).`,
+          409
+        );
+      }
     }
 
     // C16: completion is only reachable via results/finalize (which settle
@@ -75,14 +105,41 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         const regs = await tx
           .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
           .all<{ user_id: string }>(params.id);
-        for (const r of regs) {
-          await notifyUsers(
-            tx,
-            [r.user_id],
-            "Lobby is open",
-            `${tournament.title} — the room is set. Room ID: ${effectiveRoomId}. Grab the password on the tournament page and join the lobby.`,
-            "tournament"
-          );
+        if (phase === "countdown") {
+          // 20→5 min out: announce the countdown WITHOUT the credentials in
+          // any visible text. The push is data-only so the device renders a
+          // native chronometer and arms an alarm for T-5; the credentials ride
+          // along in the data payload only (TLS to the registrant's own
+          // device), never in the tray or the in-app row before the reveal.
+          const title = `Lobby countdown — ${tournament.title}`;
+          const bodyText = `Starts ${timeUntil(tournament.starts_at)} from now. Room ID and password reveal at the 5-minute mark.`;
+          const data = {
+            tournamentId: tournament.id,
+            tournamentTitle: tournament.title,
+            startsAtMs: String(startsAtMs),
+            revealAtMs: String(lobbyRevealAtMs(startsAtMs)),
+            roomId: effectiveRoomId ?? "",
+            roomPassword:
+              (body.roomPassword !== undefined ? body.roomPassword : tournament.room_password) ?? "",
+            title,
+            body: bodyText,
+          };
+          for (const r of regs) {
+            await notifyUsers(tx, [r.user_id], title, bodyText, "lobby_countdown", {
+              dataOnly: true,
+              data,
+            });
+          }
+        } else {
+          // T-5 or later: reveal now — credentials go straight into the tray.
+          const password =
+            (body.roomPassword !== undefined ? body.roomPassword : tournament.room_password) ?? "";
+          const bodyText = `${tournament.title} — the room is live. Room ID: ${effectiveRoomId}${
+            password ? ` · Password: ${password}` : ""
+          }. Join the lobby!`;
+          for (const r of regs) {
+            await notifyUsers(tx, [r.user_id], "Lobby is open", bodyText, "tournament");
+          }
         }
       }
     });

@@ -20,6 +20,7 @@ import {
   getTournamentStandings,
 } from "@/db/queries";
 import { formatDateTime, formatINR, initialOf, timeUntil } from "@/lib/format";
+import { lobbyRevealAtMs } from "@/lib/lobby";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +53,14 @@ export default async function TournamentDetailPage({ params }: { params: { slug:
   const prizeBreakdown = JSON.parse(t.prize_breakdown || "[]") as { place: string; amount: number }[];
   const rules = JSON.parse(t.rules || "[]") as string[];
   const fillPct = Math.min(100, Math.round((t.filled_slots / t.max_slots) * 100));
-  const showRoom = Boolean(myReg && t.room_id);
+  // Lobby reveal: registered players only see the credentials from T-5 on.
+  // Before that the panel shows a live countdown instead (roomRevealAtMs),
+  // and nothing credential-shaped ever reaches the client bundle early.
+  const startsAtMs = Date.parse(t.starts_at);
+  const validStart = Number.isFinite(startsAtMs);
+  const roomRevealAtMs = validStart ? lobbyRevealAtMs(startsAtMs) : 0;
+  const roomLocked = Boolean(myReg && t.room_id && validStart && Date.now() < roomRevealAtMs);
+  const showRoom = Boolean(myReg && t.room_id) && !roomLocked;
 
   return (
     <PageShell
@@ -286,6 +294,7 @@ export default async function TournamentDetailPage({ params }: { params: { slug:
                 status={t.status}
                 roomId={showRoom ? t.room_id : null}
                 roomPassword={showRoom ? t.room_password : null}
+                roomRevealAtMs={roomLocked ? roomRevealAtMs : null}
               />
             </Reveal>
 

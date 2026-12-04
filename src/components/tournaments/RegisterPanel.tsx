@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -28,6 +28,7 @@ export default function RegisterPanel({
   status,
   roomId,
   roomPassword,
+  roomRevealAtMs = null,
 }: {
   tournamentId: string;
   slug: string;
@@ -39,6 +40,8 @@ export default function RegisterPanel({
   status: string;
   roomId: string | null;
   roomPassword: string | null;
+  /** Set while the credentials exist but are still locked (before T-5): shows the unlock countdown. */
+  roomRevealAtMs?: number | null;
 }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>("idle");
@@ -215,6 +218,7 @@ export default function RegisterPanel({
             )}
           </div>
         )}
+        {!roomId && roomRevealAtMs !== null && <LobbyCountdown revealAtMs={roomRevealAtMs} />}
         <Link
           href="/dashboard"
           className="btn-ghost block rounded-full py-3.5 text-center font-tech text-[12px] font-bold uppercase tracking-[0.16em] text-zinc-200"
@@ -431,6 +435,50 @@ export default function RegisterPanel({
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/**
+ * Locked state of the room box: the credentials exist server-side but stay
+ * hidden until T-5. Ticks down to the reveal instant, then asks the server
+ * for a fresh render — which now passes the real roomId/password through.
+ */
+function LobbyCountdown({ revealAtMs }: { revealAtMs: number }) {
+  const router = useRouter();
+  const [left, setLeft] = useState(() => revealAtMs - Date.now());
+  const refreshed = useRef(false);
+
+  useEffect(() => {
+    const tick = setInterval(() => setLeft(revealAtMs - Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [revealAtMs]);
+
+  useEffect(() => {
+    if (left <= 0 && !refreshed.current) {
+      refreshed.current = true;
+      router.refresh();
+    }
+  }, [left, router]);
+
+  const secs = Math.max(0, Math.ceil(left / 1000));
+  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+  const ss = String(secs % 60).padStart(2, "0");
+
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+      <p className="mb-2 flex items-center gap-1.5 font-tech text-[10px] uppercase tracking-[0.2em] text-zinc-500">
+        <Lock size={11} /> Room credentials
+      </p>
+      <div className="flex items-center justify-between font-tech text-sm">
+        <span className="text-zinc-400">Unlocks in</span>
+        <span className="font-bold tabular-nums text-accent">
+          {mm}:{ss}
+        </span>
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
+        Room ID and password appear here at the 5-minute mark — no early scouting.
+      </p>
     </div>
   );
 }

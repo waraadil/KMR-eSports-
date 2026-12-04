@@ -46,6 +46,21 @@ describe("buildFcmMessage", () => {
     const msg = buildFcmMessage("tok_abc", { title: "Hi", body: "There" });
     expect(msg.message.android.notification.channel_id).toBe("kmr_updates");
   });
+
+  it("omits the notification block for data-only messages the device renders itself", () => {
+    const msg = buildFcmMessage("tok_abc", {
+      title: "Lobby countdown",
+      body: "unlocks at T-5",
+      data: { kind: "lobby_countdown", startsAtMs: "1796271600000" },
+      dataOnly: true,
+    });
+    // Presence of `notification` would make FCM display it in the background
+    // and skip onMessageReceived — the countdown would never arm its alarm.
+    expect("notification" in msg.message).toBe(false);
+    expect(msg.message.data).toEqual({ kind: "lobby_countdown", startsAtMs: "1796271600000" });
+    expect(msg.message.android.priority).toBe("high");
+    expect(msg.message.android.notification.channel_id).toBe("kmr_updates");
+  });
 });
 
 describe("classifyFcmFailure", () => {

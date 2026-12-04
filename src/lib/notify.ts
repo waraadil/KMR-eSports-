@@ -1,13 +1,22 @@
 import { newId, nowIso, type DbLike } from "@/db";
 import { sendPushToUsers } from "@/lib/push";
 
+/** Extra knobs for the push half of a notification (the in-app row is unchanged). */
+export type NotifyPushOptions = {
+  /** Structured fields merged into the FCM data payload (lobby timing…). */
+  data?: Record<string, string>;
+  /** Deliver data-only so the device renders the notification itself. */
+  dataOnly?: boolean;
+};
+
 /** In-app notification to one or many users — plus a best-effort mobile push. */
 export async function notifyUsers(
   db: DbLike,
   userIds: string[],
   title: string,
   body: string,
-  kind: string
+  kind: string,
+  push?: NotifyPushOptions
 ): Promise<void> {
   for (const uid of userIds) {
     await db
@@ -20,7 +29,12 @@ export async function notifyUsers(
   // Awaits a budget-bounded, never-throwing batch (no-op until
   // FCM_SERVICE_ACCOUNT is configured), so serverless doesn't freeze the
   // request before the send completes.
-  await sendPushToUsers(userIds, { title, body, data: { kind } });
+  await sendPushToUsers(userIds, {
+    title,
+    body,
+    data: { kind, ...push?.data },
+    ...(push?.dataOnly ? { dataOnly: true } : {}),
+  });
 }
 
 /** In-app notification to every admin/organizer (support pings, reset requests…). */

@@ -19,6 +19,14 @@ export type PushPayload = {
   title: string;
   body: string;
   data?: Record<string, string>;
+  /**
+   * Send as a data-only message: no `notification` block, so the Firebase SDK
+   * never displays it itself and `onMessageReceived` runs in BOTH foreground
+   * and background. Required whenever the device must *act* on the payload
+   * instead of just showing title/body — the lobby countdown builds its own
+   * chronometer notification and arms the T-5 reveal alarm.
+   */
+  dataOnly?: boolean;
 };
 
 /**
@@ -52,7 +60,12 @@ export function buildFcmMessage(token: string, payload: PushPayload) {
   return {
     message: {
       token,
-      notification: { title: payload.title, body: payload.body },
+      // A `notification` block makes it a notification message: FCM displays
+      // it itself in the background and onMessageReceived never fires there —
+      // exactly what the countdown must NOT be.
+      ...(payload.dataOnly
+        ? {}
+        : { notification: { title: payload.title, body: payload.body } }),
       ...(payload.data ? { data: payload.data } : {}),
       android: {
         priority: "high",

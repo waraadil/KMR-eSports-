@@ -9,18 +9,19 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
+import java.util.Map;
 
 /**
- * Foreground half of push delivery.
+ * Push display half of delivery.
  *
  * When the app is in the BACKGROUND the Firebase SDK puts a `notification`
  * message straight onto the system tray itself and never calls this class.
- * `onMessageReceived` only runs when the app is in the FOREGROUND (or for
- * data-only messages) — so without posting the notification here the user
- * would see nothing while the app is open, which is exactly when a test
- * push is fired.
+ * `onMessageReceived` only runs when the app is in the FOREGROUND — except
+ * for DATA-only messages (the lobby countdown), which arrive here in both
+ * states and are rendered by this process on purpose.
  *
- * Because the two paths are mutually exclusive there is no double-post.
+ * Because the two notification-message paths are mutually exclusive there is
+ * no double-post.
  */
 public class KmrMessagingService extends FirebaseMessagingService {
 
@@ -28,8 +29,20 @@ public class KmrMessagingService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
+        Map<String, String> data = message.getData();
+        if (data != null && !data.isEmpty()) {
+            // Safety net first: reveal any lobby whose T-5 passed while the
+            // app was dead and the (possibly inexact) alarm was missed.
+            LobbyNotif.catchUp(this);
+            if ("lobby_countdown".equals(data.get("kind"))) {
+                // Data-only: FCM never displays these itself — we own the
+                // chronometer notification and the T-5 reveal alarm.
+                LobbyNotif.onCountdown(this, data);
+                return;
+            }
+        }
         RemoteMessage.Notification notification = message.getNotification();
-        if (notification == null) return; // data-only: nothing to display
+        if (notification == null) return; // unknown data-only payload: nothing to display
         String body = notification.getBody();
         if (body == null || body.isEmpty()) return;
         String title = notification.getTitle();

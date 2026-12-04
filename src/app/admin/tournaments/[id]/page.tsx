@@ -95,6 +95,7 @@ export default async function ManageTournamentPage({ params }: { params: { id: s
                 initialStreamUrl={t.stream_url}
                 registrantCount={registrations.length}
                 locked={completed}
+                startsAtMs={Number.isFinite(Date.parse(t.starts_at)) ? Date.parse(t.starts_at) : null}
               />
               </Reveal>
             </div>

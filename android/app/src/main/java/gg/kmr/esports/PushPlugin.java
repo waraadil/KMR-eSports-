@@ -39,6 +39,13 @@ public class PushPlugin extends Plugin {
     /** One-shot: the channel settings below are applied exactly once. */
     private static final String KEY_CHANNEL_CONFIGURED = "channel_configured";
 
+    @Override
+    public void load() {
+        // App start: reveal any lobby whose T-5 passed while the app was dead
+        // and the (possibly inexact) alarm never fired.
+        LobbyNotif.catchUp(getContext());
+    }
+
     /**
      * Called from both this plugin and the messaging service: FCM silently
      * DROPS a notification addressed to a channel that does not exist, so the
