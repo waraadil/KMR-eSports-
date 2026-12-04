@@ -51,57 +51,33 @@ class Stmt {
   constructor(
     private execFn: (s: InStatement) => Promise<ResultSet>,
     private sql: string
-  ) {}
-
-  private async __exec(s: InStatement): Promise<ResultSet> {
-    const t0 = Date.now();
-    try {
-      const rs = await this.execFn(s);
-      const shape = JSON.stringify(rs).slice(0, 260);
-      __dbgLog.push(`OK@${t0} ${Date.now() - t0}ms rows=${rs.rows.length} aff=${rs.rowsAffected} cols=${(rs as { columns?: string[] }).columns?.length ?? "?"} :: ${__short(this.sql)} :: args=${typeof s === "string" ? "(raw)" : JSON.stringify(s.args)?.slice(0, 120)} :: shape=${shape}`);
-      return rs;
-    } catch (e) {
-      __dbgLog.push(`ERR@${t0} ${Date.now() - t0}ms ${e instanceof Error ? e.message : String(e)} :: ${__short(this.sql)}`);
-      throw e;
-    }
+  ) {
+    // SQL with leading whitespace can be silently answered with 0 rows by the
+    // remote server (notably on RSC `Next-Router-State-Tree` renders), which
+    // emptied every list page. `TOURNAMENT_SELECT` and other multi-line
+    // templates are `\n`-padded, so trim before sending.
+    this.sql = sql.trim();
   }
 
   async run(...args: (SqlParam | Record<string, SqlParam>)[]) {
-    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
+    const rs = await this.execFn({ sql: this.sql, args: normalizeArgs(args) });
     return { changes: Number(rs.rowsAffected), lastInsertRowid: rs.lastInsertRowid };
   }
 
   async get<T = unknown>(...args: (SqlParam | Record<string, SqlParam>)[]): Promise<T | undefined> {
-    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
+    const rs = await this.execFn({ sql: this.sql, args: normalizeArgs(args) });
     const row = rs.rows[0];
     // spread into a plain object so rows can cross RSC → client boundaries
     return row ? ({ ...(row as object) } as T) : undefined;
   }
 
   async all<T = unknown>(...args: (SqlParam | Record<string, SqlParam>)[]): Promise<T[]> {
-    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
+    const rs = await this.execFn({ sql: this.sql, args: normalizeArgs(args) });
     return rs.rows.map((r) => ({ ...(r as object) }) as T);
   }
 }
 
 const txStore = new AsyncLocalStorage<Db>();
-
-/** TEMP DEBUG: per-process log of every statement execution (revert after diagnosis). */
-export const __dbgLog: string[] = [];
-export const __modInst = Math.random().toString(36).slice(2, 8);
-const __clientIds = new WeakMap<object, number>();
-let __clientSeq = 0;
-function __clientTag(c: object): number {
-  let n = __clientIds.get(c);
-  if (n === undefined) {
-    n = ++__clientSeq;
-    __clientIds.set(c, n);
-  }
-  return n;
-}
-function __short(sql: string): string {
-  return sql.replace(/\s+/g, " ").trim().slice(0, 400);
-}
 
 /** Minimal structural surface used by the seed (satisfied by Db and BatchDb). */
 export type StmtLike = {
@@ -118,12 +94,7 @@ export class Db {
   constructor(private clientReady: Promise<Client>) {}
 
   prepare(sql: string): Stmt {
-    const clientReady = this.clientReady;
-    return new Stmt(async (s) => {
-      const c = (await clientReady) as unknown as { execute: (x: InStatement) => Promise<ResultSet> };
-      __dbgLog.push(`-> client#${__clientTag(c)} ${__short(typeof s === "string" ? s : s.sql)}`);
-      return c.execute(s);
-    }, sql);
+    return new Stmt(async (s) => (await this.clientReady).execute(s), sql);
   }
 
   /**
@@ -181,7 +152,6 @@ let _init: Promise<Client> | null = null;
 
 function init(): Promise<Client> {
   if (_init) return _init;
-  __dbgLog.push(`init#${__modInst} url=${DB_URL.slice(0, 90)} local=${IS_LOCAL_FILE}`);
   _init = (async () => {
     if (IS_LOCAL_FILE) fs.mkdirSync(path.dirname(LOCAL_PATH), { recursive: true });
     const client = createClient({
@@ -261,9 +231,7 @@ async function maybeAutoSeed(client: Client): Promise<void> {
 
 /** Returns the ambient transaction's Db when inside one, else the shared Db. */
 export function getDb(): Db {
-  const ambient = txStore.getStore();
-  if (!ambient) __dbgLog.push("getDb: shared");
-  return ambient ?? new Db(init());
+  return txStore.getStore() ?? new Db(init());
 }
 
 /** Raw initialized libSQL client (DDL + startup tasks already ran). */

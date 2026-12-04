@@ -24,9 +24,6 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   const fee = pick(searchParams, "fee");
   const q = pick(searchParams, "q");
 
-  const { __dbgLog, __modInst } = await import("@/db");
-  const logMark = __dbgLog.length;
-
   const games = await listGames();
   const tournaments = await listTournaments({
     status: status as "LIVE" | "UPCOMING" | "COMPLETED" | "ALL",
@@ -35,112 +32,6 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
     fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
     q: q || undefined,
   });
-
-  // TEMP DEBUG (revert after diagnosis): expose query truth in the payload.
-  let dbg = "unset";
-  try {
-    const { getDb, getRawClient, __dbgLog: L } = await import("@/db");
-    const rawExec = async (label: string, sql: string) => {
-      const t0 = Date.now();
-      const c = await getRawClient();
-      const rs = await c.execute(sql);
-      L.push(`RAWOK@${t0} ${Date.now() - t0}ms rows=${rs.rows.length} cols=${rs.columns.length} :: ${label} :: shape=${JSON.stringify(rs).slice(0, 260)}`);
-      return rs;
-    };
-    const d1 = getDb();
-    const d2 = getDb();
-    const ambient = d1 === d2; // getDb() returns the SAME instance only inside a transaction
-
-    const JOIN_SQL = `SELECT COUNT(*) n FROM tournaments t JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED'`;
-    const BIG_SQL = `SELECT t.*, g.name AS game_name, g.slug AS game_slug, g.cover AS game_cover, g.accent AS game_accent,
-    (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id = t.id AND r.status = 'CONFIRMED') AS filled_slots
-  FROM tournaments t
-  JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED' ORDER BY CASE t.status WHEN 'LIVE' THEN 0 WHEN 'UPCOMING' THEN 1 ELSE 2 END, t.starts_at ASC`;
-
-    const rAll = await rawExec("rawBare", "SELECT id, status, game_id FROM tournaments");
-    const rows = rAll.rows.map((x) => {
-      const o = x as unknown as { id: string; status: string | null; game_id: string | null };
-      return `${o.status ?? "NULL"}/${o.game_id ?? "NULL"}`;
-    }).join(",");
-    const rawN = rAll.rows.length;
-    const rawBig = await rawExec("rawBig", BIG_SQL);
-    const rawBig2 = await rawExec("rawBig2", BIG_SQL);
-    const rawJoin = Number(((await rawExec("rawJoin", JOIN_SQL)).rows[0] as unknown as { n: number }).n);
-    const dbAll = Number(((await d1.prepare("SELECT COUNT(*) n FROM tournaments").get<{ n: number }>())?.n ?? -1));
-    const dbJoin = Number(((await d1.prepare(JOIN_SQL).get<{ n: number }>())?.n ?? -1));
-
-    const t0 = Date.now();
-    const again = await listTournaments({
-      status: status as "LIVE" | "UPCOMING" | "COMPLETED" | "ALL",
-      game, platform,
-      fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
-      q: q || undefined,
-    });
-    const dt = Date.now() - t0;
-    const t1 = Date.now();
-    const again2 = await listTournaments({
-      status: status as "LIVE" | "UPCOMING" | "COMPLETED" | "ALL",
-      game, platform,
-      fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
-      q: q || undefined,
-    });
-    const dt2 = Date.now() - t1;
-
-    const u = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || "file";
-    let host = "file";
-    try { host = new URL(u).host || "file"; } catch { host = String(u).slice(0, 24); }
-
-    // TEMP DEBUG round 7: definitive bake-off — same SQL, sequential, measure rows+timing+first slug
-    const BAKE_SQL = `SELECT t.*, g.name AS game_name, g.slug AS game_slug, g.cover AS game_cover, g.accent AS game_accent,
-    (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id = t.id AND r.status = 'CONFIRMED') AS filled_slots
-  FROM tournaments t
-  JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED' ORDER BY CASE t.status WHEN 'LIVE' THEN 0 WHEN 'UPCOMING' THEN 1 ELSE 2 END, t.starts_at ASC`;
-    const c2 = await getRawClient();
-    const d3 = getDb();
-    async function measure(label: string, fn: () => Promise<{ rows: unknown[] }>) {
-      const a = Date.now();
-      try {
-        const rs = await fn();
-        const first = rs.rows[0] as Record<string, unknown> | undefined;
-        return { label, ms: Date.now() - a, rows: rs.rows.length, firstSlug: (first?.slug ?? null) as string | null };
-      } catch (e) {
-        return { label, ms: Date.now() - a, err: e instanceof Error ? e.message : String(e) };
-      }
-    }
-    const baked = [
-      await measure("raw-string", () => c2.execute(BAKE_SQL)),
-      await measure("raw-object", () => c2.execute({ sql: BAKE_SQL, args: [] })),
-      await measure("stmt.all", async () => ({ rows: await d3.prepare(BAKE_SQL).all() })),
-      await measure("stmt.get", async () => { const r = await d3.prepare(BAKE_SQL).get(); return { rows: r ? [r] : [] }; }),
-      await measure("stmt.all-2", async () => ({ rows: await d3.prepare(BAKE_SQL).all() })),
-      await measure("raw-string-2", () => c2.execute(BAKE_SQL)),
-    ];
-
-    dbg = JSON.stringify({
-      g: games.length,
-      t: tournaments.length,
-      slugs: tournaments.map((x) => x.slug).join(","),
-      again: again.length,
-      againSlugs: again.map((x) => x.slug).join(","),
-      again2: again2.length,
-      dt, dt2,
-      raw: rawN, rawBig: rawBig.rows.length, rawBig2: rawBig2.rows.length,
-      rawJoin, dbAll, dbJoin, ambient,
-      rows,
-      inst: __modInst,
-      local: String(u).startsWith("file:"),
-      status, game, platform, fee, q,
-      sp: JSON.stringify(searchParams),
-      host,
-      pid: process.pid,
-      up: Math.round(process.uptime()),
-      ts: Date.now(),
-      baked,
-      log: __dbgLog.slice(logMark),
-    });
-  } catch (e) {
-    dbg = "ERR:" + (e instanceof Error ? e.message : String(e));
-  }
 
   const href = (patch: Record<string, string>) => {
     const params = new URLSearchParams();
@@ -168,10 +59,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
             <h1 className="max-w-2xl font-display text-4xl font-bold leading-[1.04] tracking-tightest text-white md:text-[3.4rem]">
               Find your next <span className="text-accent text-glow">battle</span>
             </h1>
-            <p
-              data-dbg={dbg}
-              className="pb-1 font-tech text-[12px] uppercase tracking-[0.22em] text-zinc-500"
-            >
+            <p className="pb-1 font-tech text-[12px] uppercase tracking-[0.22em] text-zinc-500">
               {tournaments.length} tournament{tournaments.length === 1 ? "" : "s"} found
             </p>
           </div>
