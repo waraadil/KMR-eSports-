@@ -89,6 +89,33 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
     const u = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || "file";
     let host = "file";
     try { host = new URL(u).host || "file"; } catch { host = String(u).slice(0, 24); }
+
+    // TEMP DEBUG round 7: definitive bake-off — same SQL, sequential, measure rows+timing+first slug
+    const BAKE_SQL = `SELECT t.*, g.name AS game_name, g.slug AS game_slug, g.cover AS game_cover, g.accent AS game_accent,
+    (SELECT COUNT(*) FROM registrations r WHERE r.tournament_id = t.id AND r.status = 'CONFIRMED') AS filled_slots
+  FROM tournaments t
+  JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED' ORDER BY CASE t.status WHEN 'LIVE' THEN 0 WHEN 'UPCOMING' THEN 1 ELSE 2 END, t.starts_at ASC`;
+    const c2 = await getRawClient();
+    const d3 = getDb();
+    async function measure(label: string, fn: () => Promise<{ rows: unknown[] }>) {
+      const a = Date.now();
+      try {
+        const rs = await fn();
+        const first = rs.rows[0] as Record<string, unknown> | undefined;
+        return { label, ms: Date.now() - a, rows: rs.rows.length, firstSlug: (first?.slug ?? null) as string | null };
+      } catch (e) {
+        return { label, ms: Date.now() - a, err: e instanceof Error ? e.message : String(e) };
+      }
+    }
+    const baked = [
+      await measure("raw-string", () => c2.execute(BAKE_SQL)),
+      await measure("raw-object", () => c2.execute({ sql: BAKE_SQL, args: [] })),
+      await measure("stmt.all", async () => ({ rows: await d3.prepare(BAKE_SQL).all() })),
+      await measure("stmt.get", async () => { const r = await d3.prepare(BAKE_SQL).get(); return { rows: r ? [r] : [] }; }),
+      await measure("stmt.all-2", async () => ({ rows: await d3.prepare(BAKE_SQL).all() })),
+      await measure("raw-string-2", () => c2.execute(BAKE_SQL)),
+    ];
+
     dbg = JSON.stringify({
       g: games.length,
       t: tournaments.length,
@@ -108,6 +135,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       pid: process.pid,
       up: Math.round(process.uptime()),
       ts: Date.now(),
+      baked,
       log: __dbgLog.slice(logMark),
     });
   } catch (e) {

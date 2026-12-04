@@ -67,27 +67,20 @@ class Stmt {
   }
 
   async run(...args: (SqlParam | Record<string, SqlParam>)[]) {
-    const rs = await this.__exec(this.__stmt(args));
+    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
     return { changes: Number(rs.rowsAffected), lastInsertRowid: rs.lastInsertRowid };
   }
 
   async get<T = unknown>(...args: (SqlParam | Record<string, SqlParam>)[]): Promise<T | undefined> {
-    const rs = await this.__exec(this.__stmt(args));
+    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
     const row = rs.rows[0];
     // spread into a plain object so rows can cross RSC → client boundaries
     return row ? ({ ...(row as object) } as T) : undefined;
   }
 
   async all<T = unknown>(...args: (SqlParam | Record<string, SqlParam>)[]): Promise<T[]> {
-    const rs = await this.__exec(this.__stmt(args));
+    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
     return rs.rows.map((r) => ({ ...(r as object) }) as T);
-  }
-
-  /** Un-parameterized calls go raw-string; bound calls go object form. */
-  private __stmt(args: (SqlParam | Record<string, SqlParam>)[]): InStatement {
-    const norm = normalizeArgs(args);
-    if (Array.isArray(norm) ? norm.length === 0 : Object.keys(norm).length === 0) return this.sql;
-    return { sql: this.sql, args: norm };
   }
 }
 
