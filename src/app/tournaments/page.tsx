@@ -36,21 +36,46 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   // TEMP DEBUG (revert after diagnosis): expose query truth in the payload.
   let dbg = "unset";
   try {
-    const { getRawClient } = await import("@/db");
+    const { getDb, getRawClient } = await import("@/db");
+    const d1 = getDb();
+    const d2 = getDb();
+    const ambient = d1 === d2; // getDb() returns the SAME instance only inside a transaction
+
+    const JOIN_SQL = `SELECT COUNT(*) n FROM tournaments t JOIN games g ON g.id = t.game_id WHERE t.status != 'CANCELLED'`;
     const c = await getRawClient();
-    const r = await c.execute("SELECT COUNT(*) n FROM tournaments");
+    const rAll = await c.execute("SELECT id, status, game_id FROM tournaments");
+    const rows = rAll.rows.map((x) => {
+      const o = x as unknown as { id: string; status: string | null; game_id: string | null };
+      return `${o.status ?? "NULL"}/${o.game_id ?? "NULL"}`;
+    }).join(",");
+    const rawN = Number((rAll.rows.length));
+    const rawJoin = Number(((await c.execute(JOIN_SQL)).rows[0] as unknown as { n: number }).n);
+    const dbAll = Number(((await d1.prepare("SELECT COUNT(*) n FROM tournaments").get<{ n: number }>())?.n ?? -1));
+    const dbJoin = Number(((await d1.prepare(JOIN_SQL).get<{ n: number }>())?.n ?? -1));
+
+    const t0 = Date.now();
+    const again = await listTournaments({
+      status: status as "LIVE" | "UPCOMING" | "COMPLETED" | "ALL",
+      game, platform,
+      fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
+      q: q || undefined,
+    });
+    const dt = Date.now() - t0;
+
     const u = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || "file";
     let host = "file";
     try { host = new URL(u).host || "file"; } catch { host = String(u).slice(0, 24); }
-    const rawN = Number((r.rows[0] as unknown as { n: number }).n);
     dbg = JSON.stringify({
       g: games.length,
       t: tournaments.length,
-      raw: rawN,
+      again: again.length,
+      raw: rawN, rawJoin, dbAll, dbJoin, ambient, dt,
+      rows,
       status, game, platform, fee, q,
       sp: JSON.stringify(searchParams),
       host,
       pid: process.pid,
+      up: Math.round(process.uptime()),
       ts: Date.now(),
     });
   } catch (e) {
