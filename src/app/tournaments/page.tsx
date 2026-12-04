@@ -24,6 +24,9 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
   const fee = pick(searchParams, "fee");
   const q = pick(searchParams, "q");
 
+  const { __dbgLog } = await import("@/db");
+  const logMark = __dbgLog.length;
+
   const games = await listGames();
   const tournaments = await listTournaments({
     status: status as "LIVE" | "UPCOMING" | "COMPLETED" | "ALL",
@@ -32,6 +35,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
     fee: fee === "free" ? "free" : fee === "paid" ? "paid" : undefined,
     q: q || undefined,
   });
+  const logSlice = __dbgLog.slice(logMark);
 
   // TEMP DEBUG (revert after diagnosis): expose query truth in the payload.
   let dbg = "unset";
@@ -77,6 +81,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       pid: process.pid,
       up: Math.round(process.uptime()),
       ts: Date.now(),
+      log: logSlice,
     });
   } catch (e) {
     dbg = "ERR:" + (e instanceof Error ? e.message : String(e));
