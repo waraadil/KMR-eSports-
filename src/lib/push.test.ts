@@ -41,6 +41,11 @@ describe("buildFcmMessage", () => {
     const msg = buildFcmMessage("tok_abc", { title: "Hi", body: "There" });
     expect("data" in msg.message).toBe(false);
   });
+
+  it("targets the channel the Android shell creates, or the tray drops it", () => {
+    const msg = buildFcmMessage("tok_abc", { title: "Hi", body: "There" });
+    expect(msg.message.android.notification.channel_id).toBe("kmr_updates");
+  });
 });
 
 describe("classifyFcmFailure", () => {

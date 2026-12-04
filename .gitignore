@@ -34,5 +34,8 @@ android/capacitor-cordova-android-plugins/
 *.jks
 keystore.properties
 
+# Firebase config (contains a project API key; CI never builds Android)
+android/app/google-services.json
+
 # Android SDK location file
 local.properties

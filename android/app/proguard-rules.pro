@@ -32,3 +32,7 @@
 
 # Readable stack traces for release crash reports.
 -keepattributes SourceFile,LineNumberTable
+
+# FCM resolves the messaging service BY NAME from the merged manifest — an R8
+# rename or strip would kill background push with no error anywhere.
+-keep class gg.kmr.esports.KmrMessagingService { *; }

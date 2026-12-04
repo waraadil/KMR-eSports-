@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
         // Must run before super.onCreate(): the bridge (and its plugin list)
         // is built there.
         registerPlugin(GoogleSignInPlugin.class);
+        registerPlugin(PushPlugin.class);
         super.onCreate(savedInstanceState);
 
         // NOTE: setKeepOnScreenCondition must come AFTER super.onCreate().

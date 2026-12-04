@@ -14,6 +14,7 @@ import RefreshOnFocus from "@/components/site/RefreshOnFocus";
 import Footer from "@/components/site/Footer";
 import ServiceWorker from "@/components/site/ServiceWorker";
 import NativeBridge from "@/components/site/NativeBridge";
+import DeviceRegistrar from "@/components/site/DeviceRegistrar";
 
 export const metadata: Metadata = {
   title: {
@@ -61,6 +62,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ServiceWorker />
         <RefreshOnFocus />
         <NativeBridge />
+        <DeviceRegistrar />
       </body>
     </html>
   );

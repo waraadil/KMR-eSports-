@@ -21,6 +21,13 @@ export type PushPayload = {
   data?: Record<string, string>;
 };
 
+/**
+ * Notification channel created by the Android shell (PushPlugin.ensureChannel).
+ * Duplicated here because the server and the device only ever meet over the
+ * wire — keep the two literals identical.
+ */
+export const FCM_CHANNEL_ID = "kmr_updates";
+
 /** One batch gets one wall-clock budget covering the token exchange + sends. */
 const BATCH_BUDGET_MS = 6_000;
 
@@ -47,7 +54,13 @@ export function buildFcmMessage(token: string, payload: PushPayload) {
       token,
       notification: { title: payload.title, body: payload.body },
       ...(payload.data ? { data: payload.data } : {}),
-      android: { priority: "high" },
+      android: {
+        priority: "high",
+        // MUST match PushPlugin.CHANNEL_ID / the manifest meta-data: the
+        // channel has to exist on the device (created on app start) or the
+        // system tray drops the notification without a word.
+        notification: { channel_id: FCM_CHANNEL_ID },
+      },
     },
   };
 }
