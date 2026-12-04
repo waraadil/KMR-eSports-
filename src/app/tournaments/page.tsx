@@ -5,6 +5,7 @@ import Section from "@/components/site/Section";
 import Reveal, { Stagger, StaggerItem } from "@/components/motion/Reveal";
 import TournamentCard from "@/components/tournaments/TournamentCard";
 import { listGames, listTournaments } from "@/db/queries";
+import RefreshOnMount from "@/components/site/RefreshOnMount";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
 
   return (
     <PageShell theme="theme-violet">
+      <RefreshOnMount />
       <Section className="pt-36 md:pt-44">
         <Reveal>
           <p className="eyebrow mb-4">All arenas</p>

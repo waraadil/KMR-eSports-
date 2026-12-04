@@ -77,6 +77,7 @@ export default function Navbar({ user }: { user: NavUser }) {
                 <Link
                   key={l.href}
                   href={l.href}
+                  prefetch={false}
                   className={cn(
                     "relative rounded-full px-4 py-2 font-tech text-[12px] font-semibold uppercase tracking-[0.18em] transition-colors duration-300",
                     active ? "text-void-950" : "text-zinc-400 hover:text-white"
