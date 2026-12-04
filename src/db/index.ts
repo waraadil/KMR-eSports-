@@ -53,25 +53,54 @@ class Stmt {
     private sql: string
   ) {}
 
+  private async __exec(s: InStatement): Promise<ResultSet> {
+    const t0 = Date.now();
+    try {
+      const rs = await this.execFn(s);
+      const stmtArgs = typeof s === "string" ? "(raw)" : JSON.stringify(s.args)?.slice(0, 160);
+      __dbgLog.push(`OK ${Date.now() - t0}ms rows=${rs.rows.length} aff=${rs.rowsAffected} :: ${__short(this.sql)} :: args=${stmtArgs}`);
+      return rs;
+    } catch (e) {
+      __dbgLog.push(`ERR ${Date.now() - t0}ms ${e instanceof Error ? e.message : String(e)} :: ${__short(this.sql)}`);
+      throw e;
+    }
+  }
+
   async run(...args: (SqlParam | Record<string, SqlParam>)[]) {
-    const rs = await this.execFn({ sql: this.sql, args: normalizeArgs(args) });
+    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
     return { changes: Number(rs.rowsAffected), lastInsertRowid: rs.lastInsertRowid };
   }
 
   async get<T = unknown>(...args: (SqlParam | Record<string, SqlParam>)[]): Promise<T | undefined> {
-    const rs = await this.execFn({ sql: this.sql, args: normalizeArgs(args) });
+    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
     const row = rs.rows[0];
     // spread into a plain object so rows can cross RSC → client boundaries
     return row ? ({ ...(row as object) } as T) : undefined;
   }
 
   async all<T = unknown>(...args: (SqlParam | Record<string, SqlParam>)[]): Promise<T[]> {
-    const rs = await this.execFn({ sql: this.sql, args: normalizeArgs(args) });
+    const rs = await this.__exec({ sql: this.sql, args: normalizeArgs(args) });
     return rs.rows.map((r) => ({ ...(r as object) }) as T);
   }
 }
 
 const txStore = new AsyncLocalStorage<Db>();
+
+/** TEMP DEBUG: per-process log of every statement execution (revert after diagnosis). */
+export const __dbgLog: string[] = [];
+const __clientIds = new WeakMap<object, number>();
+let __clientSeq = 0;
+function __clientTag(c: object): number {
+  let n = __clientIds.get(c);
+  if (n === undefined) {
+    n = ++__clientSeq;
+    __clientIds.set(c, n);
+  }
+  return n;
+}
+function __short(sql: string): string {
+  return sql.replace(/\s+/g, " ").trim().slice(0, 110);
+}
 
 /** Minimal structural surface used by the seed (satisfied by Db and BatchDb). */
 export type StmtLike = {
@@ -88,7 +117,12 @@ export class Db {
   constructor(private clientReady: Promise<Client>) {}
 
   prepare(sql: string): Stmt {
-    return new Stmt(async (s) => (await this.clientReady).execute(s), sql);
+    const clientReady = this.clientReady;
+    return new Stmt(async (s) => {
+      const c = (await clientReady) as unknown as { execute: (x: InStatement) => Promise<ResultSet> };
+      __dbgLog.push(`-> client#${__clientTag(c)} ${__short(typeof s === "string" ? s : s.sql)}`);
+      return c.execute(s);
+    }, sql);
   }
 
   /**
@@ -225,7 +259,9 @@ async function maybeAutoSeed(client: Client): Promise<void> {
 
 /** Returns the ambient transaction's Db when inside one, else the shared Db. */
 export function getDb(): Db {
-  return txStore.getStore() ?? new Db(init());
+  const ambient = txStore.getStore();
+  if (!ambient) __dbgLog.push("getDb: shared");
+  return ambient ?? new Db(init());
 }
 
 /** Raw initialized libSQL client (DDL + startup tasks already ran). */
