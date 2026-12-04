@@ -33,6 +33,30 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
     q: q || undefined,
   });
 
+  // TEMP DEBUG (revert after diagnosis): expose query truth in the payload.
+  let dbg = "unset";
+  try {
+    const { getRawClient } = await import("@/db");
+    const c = await getRawClient();
+    const r = await c.execute("SELECT COUNT(*) n FROM tournaments");
+    const u = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || "file";
+    let host = "file";
+    try { host = new URL(u).host || "file"; } catch { host = String(u).slice(0, 24); }
+    const rawN = Number((r.rows[0] as unknown as { n: number }).n);
+    dbg = JSON.stringify({
+      g: games.length,
+      t: tournaments.length,
+      raw: rawN,
+      status, game, platform, fee, q,
+      sp: JSON.stringify(searchParams),
+      host,
+      pid: process.pid,
+      ts: Date.now(),
+    });
+  } catch (e) {
+    dbg = "ERR:" + (e instanceof Error ? e.message : String(e));
+  }
+
   const href = (patch: Record<string, string>) => {
     const params = new URLSearchParams();
     const cur = { status, game, platform, fee, q, ...patch };
@@ -59,7 +83,10 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
             <h1 className="max-w-2xl font-display text-4xl font-bold leading-[1.04] tracking-tightest text-white md:text-[3.4rem]">
               Find your next <span className="text-accent text-glow">battle</span>
             </h1>
-            <p className="pb-1 font-tech text-[12px] uppercase tracking-[0.22em] text-zinc-500">
+            <p
+              data-dbg={dbg}
+              className="pb-1 font-tech text-[12px] uppercase tracking-[0.22em] text-zinc-500"
+            >
               {tournaments.length} tournament{tournaments.length === 1 ? "" : "s"} found
             </p>
           </div>
