@@ -5,7 +5,10 @@ import android.app.Activity;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.os.Build;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -33,22 +36,50 @@ public class PushPlugin extends Plugin {
     static final String CHANNEL_ID = "kmr_updates";
     private static final String CHANNEL_NAME = "Match updates";
     private static final int REQ_POST_NOTIFICATIONS = 0x4b4d; // "KM"
+    /** One-shot: the channel settings below are applied exactly once. */
+    private static final String KEY_CHANNEL_CONFIGURED = "channel_configured";
 
     /**
-     * Idempotent. Called from both this plugin and the messaging service:
-     * FCM silently DROPS a notification addressed to a channel that does not
-     * exist on the device, so the channel has to exist before anything is
-     * sent to it. The web layer only ever registers a token after opening
-     * the app, which is exactly when this runs.
+     * Called from both this plugin and the messaging service: FCM silently
+     * DROPS a notification addressed to a channel that does not exist, so the
+     * channel has to be on the device before anything is sent to it.
+     *
+     * IMPORTANCE_HIGH only decides whether a heads-up MAY be shown — the sound
+     * and vibration come from the channel itself, and a channel created
+     * without them is silent forever after. Android also locks a channel's
+     * behaviour once created and only lets the app update the fields it owns,
+     * so the settings are re-applied exactly once (tracked in prefs) rather
+     * than skipped whenever the channel already exists: the first version of
+     * this channel shipped silent, and a plain existence check would have
+     * kept it that way on already-installed devices. After that the user's
+     * own tweaks (including muting) are left alone.
      */
     static void ensureChannel(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = context.getSystemService(NotificationManager.class);
-        if (nm == null || nm.getNotificationChannel(CHANNEL_ID) != null) return;
-        NotificationChannel channel =
-            new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+        if (nm == null) return;
+
+        SharedPreferences prefs = context.getSharedPreferences("kmr_push", Context.MODE_PRIVATE);
+        boolean alreadyConfigured = prefs.getBoolean(KEY_CHANNEL_CONFIGURED, false);
+        if (alreadyConfigured && nm.getNotificationChannel(CHANNEL_ID) != null) return;
+
+        NotificationChannel channel = nm.getNotificationChannel(CHANNEL_ID);
+        if (channel == null) {
+            channel = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+        }
         channel.setDescription("Tournament alerts, match reminders and results");
+        channel.enableVibration(true);
+        channel.setVibrationPattern(new long[]{0, 250, 150, 250});
+        channel.enableLights(true);
+        channel.setLightColor(0xFFD8FF3E); // brand volt
+        channel.setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+            new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
         nm.createNotificationChannel(channel);
+        prefs.edit().putBoolean(KEY_CHANNEL_CONFIGURED, true).apply();
     }
 
     @PluginMethod

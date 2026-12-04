@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { getDb } from "@/db";
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  * ADMIN: fire a test push at your own registered devices — the end-to-end
  * check after configuring FCM (phone should buzz within a second or two).
  */
-export async function POST() {
+export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
     if (!session || session.role !== "ADMIN") return jsonError("Admin access required.", 403);
@@ -26,9 +26,21 @@ export async function POST() {
       return jsonError("No registered devices for your account — open the app once first.", 400);
     }
 
+    // Optional overrides so the admin can eyeball a realistic alert rather
+    // than boilerplate. Body is read once — req.json() is single-use.
+    const body = (await req.json().catch(() => null)) as { title?: unknown; body?: unknown } | null;
+    const title =
+      typeof body?.title === "string" && body.title.trim()
+        ? body.title.trim().slice(0, 80)
+        : "KMR eSports";
+    const message =
+      typeof body?.body === "string" && body.body.trim()
+        ? body.body.trim().slice(0, 300)
+        : "Push notifications are live 🎉";
+
     await sendPushToUsers([session.sub], {
-      title: "KMR eSports",
-      body: "Push notifications are live 🎉",
+      title,
+      body: message,
       data: { kind: "test" },
     });
     return NextResponse.json({ ok: true, devices });

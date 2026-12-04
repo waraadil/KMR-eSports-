@@ -38,6 +38,16 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="kmr_updates" />
+        <!-- Icon + accent for the messages Firebase displays ITSELF while the
+             app is in the background. Without these it falls back to the
+             adaptive launcher icon, which renders as a plain coloured blob
+             instead of the KMR hexagon. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/kmr_notification" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
