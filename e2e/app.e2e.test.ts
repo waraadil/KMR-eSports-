@@ -565,3 +565,92 @@ describe("wallet entry fees", () => {
     expect(await wallet()).toBe(10_000);
   }, 30_000);
 });
+
+describe("tournament notifications", () => {
+  const ip = "203.0.113.41";
+  let playerCookie = "";
+  let adminCookie = "";
+  let tournamentId = "";
+  let slug = "";
+
+  beforeAll(async () => {
+    playerCookie = await register(ip);
+    const res = await login(ip, ADMIN_EMAIL, ADMIN_PASSWORD);
+    adminCookie = sessionCookie(res) ?? "";
+
+    const create = await call("POST", "/api/tournaments", {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: {
+        title: `Notify Cup ${Date.now()}`,
+        gameId: "game_bgmi",
+        description: "notification flow test",
+        format: "Solo",
+        mode: "Solo",
+        map: "",
+        platform: "Mobile",
+        entryFeePaise: 0,
+        prizePoolPaise: 1000,
+        maxSlots: 8,
+        startsAt: new Date(Date.now() + 15 * 60_000).toISOString(), // inside T-20
+        rules: [],
+        featured: false,
+      },
+    });
+    expect(create.status).toBe(200);
+    const data = (await create.json()) as { id: string; slug: string };
+    tournamentId = data.id;
+    slug = data.slug;
+
+    // Credentials publishable inside the 20-minute window.
+    const room = await call("PATCH", `/api/tournaments/${tournamentId}`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { roomId: "ROOM123", roomPassword: "pass123" },
+    });
+    expect(room.status).toBe(200);
+
+    const reg = await call("POST", `/api/tournaments/${tournamentId}/register`, {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: { ign: "NotifyProbe" },
+    });
+    expect(reg.status).toBe(200);
+  });
+
+  it("sends the T-20 countdown notification, then swaps it for the reveal", async () => {
+    // Opening the tournament page runs the lobby sweep.
+    expect((await call("GET", `/tournaments/${slug}`, { cookie: playerCookie })).status).toBe(200);
+    let dash = await (await call("GET", "/dashboard", { cookie: playerCookie })).text();
+    expect(dash).toContain("Lobby countdown");
+
+    // Move the start inside the final 5 minutes.
+    const moved = await call("PATCH", `/api/tournaments/${tournamentId}`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { startsAt: new Date(Date.now() + 4 * 60_000).toISOString() },
+    });
+    expect(moved.status).toBe(200);
+
+    expect((await call("GET", `/tournaments/${slug}`, { cookie: playerCookie })).status).toBe(200);
+    dash = await (await call("GET", "/dashboard", { cookie: playerCookie })).text();
+    expect(dash).toContain("Lobby is open");
+    expect(dash).toContain("ROOM123");
+  }, 30_000);
+
+  it("notifies registered participants when details change", async () => {
+    const upd = await call("PATCH", `/api/tournaments/${tournamentId}`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { title: `Notify Cup Renamed ${Date.now()}` },
+    });
+    expect(upd.status).toBe(200);
+    const dash = await (await call("GET", "/dashboard", { cookie: playerCookie })).text();
+    expect(dash).toContain("Tournament updated:");
+  }, 30_000);
+});

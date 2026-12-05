@@ -22,6 +22,7 @@ import {
 import { formatDateTime, formatINR, timeUntil } from "@/lib/format";
 import Avatar from "@/components/site/Avatar";
 import { lobbyRevealAtMs } from "@/lib/lobby";
+import { sweepLobbyNotifications } from "@/lib/lobby-push";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function TournamentDetailPage({ params }: { params: { slug: string } }) {
   const t = await getTournamentBySlug(params.slug);
   if (!t) notFound();
+
+  // Fire the T-20 countdown / T-5 reveal push if it's due and not sent yet.
+  await sweepLobbyNotifications(t);
 
   const [user, registrations, matches, standings] = await Promise.all([
     getCurrentUser(),
