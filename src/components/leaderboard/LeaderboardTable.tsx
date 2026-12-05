@@ -22,12 +22,17 @@ function PodiumCard({ row, rank }: { row: LeaderboardRow; rank: 1 | 2 | 3 }) {
         {rank === 1 && <Crown size={22} className="absolute -top-6 left-1/2 -translate-x-1/2 text-yellow-400" />}
         <span
           className={cn(
-            "grid place-items-center rounded-full font-display font-bold text-void-950 ring-4 ring-offset-2 ring-offset-void-950",
+            "grid place-items-center overflow-hidden rounded-full font-display font-bold text-void-950 ring-4 ring-offset-2 ring-offset-void-950",
             rank === 1 ? "h-20 w-20 text-2xl ring-yellow-400/60" : "h-16 w-16 text-lg ring-white/10"
           )}
           style={{ background: row.avatar_color }}
         >
-          {initialOf(row.username)}
+          {row.avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={row.avatar} alt={row.username} className="h-full w-full object-cover" />
+          ) : (
+            initialOf(row.username)
+          )}
         </span>
       </div>
       <p className="font-display text-[14px] font-bold text-white">{row.username}</p>
@@ -95,10 +100,15 @@ export default function LeaderboardTable({ rows }: { rows: LeaderboardRow[] }) {
                     <td className="px-4 py-4">
                       <span className="flex items-center gap-3">
                         <span
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-void-950"
+                          className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full font-display text-[11px] font-bold text-void-950"
                           style={{ background: r.avatar_color }}
                         >
-                          {initialOf(r.username)}
+                          {r.avatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={r.avatar} alt={r.username} className="h-full w-full object-cover" />
+                          ) : (
+                            initialOf(r.username)
+                          )}
                         </span>
                         <span className="text-[13.5px] font-semibold text-white">{r.username}</span>
                       </span>

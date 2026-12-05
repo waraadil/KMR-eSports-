@@ -172,6 +172,7 @@ export type LeaderboardRow = {
   user_id: string;
   username: string;
   avatar_color: string;
+  avatar: string | null;
   matches: number;
   wins: number;
   podiums: number;
@@ -187,7 +188,7 @@ export function getLeaderboard(opts?: { gameSlug?: string; limit?: number }): Pr
   const limit = Math.min(opts?.limit ?? 50, 100);
   return getDb()
     .prepare(
-      `SELECT u.id AS user_id, u.username, u.avatar_color,
+      `SELECT u.id AS user_id, u.username, u.avatar_color, u.avatar,
               COUNT(e.id) AS matches,
               SUM(CASE WHEN e.placement = 1 THEN 1 ELSE 0 END) AS wins,
               SUM(CASE WHEN e.placement BETWEEN 1 AND 3 THEN 1 ELSE 0 END) AS podiums,
