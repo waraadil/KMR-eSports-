@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Avatar from "@/components/site/Avatar";
 import { useRouter } from "next/navigation";
 import { Loader2, Search, ShieldCheck, UserRound } from "lucide-react";
 
@@ -9,6 +10,8 @@ export type AdminUserRow = {
   username: string;
   email: string;
   role: "PLAYER" | "ORGANIZER" | "ADMIN";
+  avatar_color: string;
+  avatar: string | null;
   created_at: string;
 };
 
@@ -76,6 +79,7 @@ export default function RoleManagerPanel({
             key={u.id}
             className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-5 py-3.5"
           >
+            <Avatar username={u.username} color={u.avatar_color} avatar={u.avatar} size={30} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13.5px] font-semibold text-white">
                 {u.username} <span className="font-normal text-zinc-500">· {u.email}</span>

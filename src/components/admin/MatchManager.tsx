@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Avatar from "@/components/site/Avatar";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Loader2, Trash2, Trophy } from "lucide-react";
 import type { MatchResultRow, RegistrationRow } from "@/db/queries";
@@ -194,6 +195,8 @@ function MatchScoreForm({
         userId: r.user_id,
         ign: r.ign,
         username: r.username ?? "",
+        avatar: r.avatar ?? null,
+        avatarColor: r.avatar_color ?? null,
         placement: ex?.placement?.toString() ?? "",
         kills: ex?.kills?.toString() ?? "",
       };
@@ -270,7 +273,12 @@ function MatchScoreForm({
               {rows.map((r, i) => (
                 <tr key={r.userId} className="border-b border-white/[0.04]">
                   <td className="py-2.5 pr-4 text-[13px] font-medium text-white">{r.ign}</td>
-                  <td className="py-2.5 pr-4 text-[12px] text-zinc-500">{r.username}</td>
+                  <td className="py-2.5 pr-4">
+                    <span className="flex items-center gap-2 text-[12px] text-zinc-500">
+                      <Avatar username={r.username} color={r.avatarColor} avatar={r.avatar} size={20} />
+                      {r.username}
+                    </span>
+                  </td>
                   <td className="py-2.5 pr-4">
                     <input
                       className="input !px-3 !py-2 text-center"

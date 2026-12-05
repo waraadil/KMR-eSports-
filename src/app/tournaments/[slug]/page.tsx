@@ -19,7 +19,8 @@ import {
   getTournamentMatchResults,
   getTournamentStandings,
 } from "@/db/queries";
-import { formatDateTime, formatINR, initialOf, timeUntil } from "@/lib/format";
+import { formatDateTime, formatINR, timeUntil } from "@/lib/format";
+import Avatar from "@/components/site/Avatar";
 import { lobbyRevealAtMs } from "@/lib/lobby";
 import { cn } from "@/lib/utils";
 
@@ -229,12 +230,12 @@ export default async function TournamentDetailPage({ params }: { params: { slug:
                       key={r.id}
                       className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] py-1.5 pl-1.5 pr-3.5"
                     >
-                      <span
-                        className="grid h-6 w-6 place-items-center rounded-full font-display text-[9px] font-bold text-void-950"
-                        style={{ background: r.avatar_color }}
-                      >
-                        {initialOf(r.username ?? "?")}
-                      </span>
+                      <Avatar
+                        username={r.username ?? "?"}
+                        color={r.avatar_color}
+                        avatar={r.avatar}
+                        size={24}
+                      />
                       <span className="text-[12.5px] font-medium text-zinc-300">{r.ign}</span>
                     </span>
                   ))}

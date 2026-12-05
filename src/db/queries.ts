@@ -127,12 +127,13 @@ export type RegistrationRow = {
   created_at: string;
   username?: string;
   avatar_color?: string;
+  avatar?: string | null;
 };
 
 export function getRegistrationsForTournament(tournamentId: string): Promise<RegistrationRow[]> {
   return getDb()
     .prepare(
-      `SELECT r.*, u.username, u.avatar_color FROM registrations r
+      `SELECT r.*, u.username, u.avatar_color, u.avatar FROM registrations r
        JOIN users u ON u.id = r.user_id
        WHERE r.tournament_id = ? AND r.status = 'CONFIRMED'
        ORDER BY r.created_at ASC`
@@ -215,6 +216,7 @@ export type StandingRow = {
   avatar_color: string;
   ign: string;
   team_name: string | null;
+  avatar: string | null;
   placement: number | null;
   kills: number;
   placement_points: number;
@@ -226,7 +228,7 @@ export type StandingRow = {
 export function getTournamentStandings(tournamentId: string): Promise<StandingRow[]> {
   return getDb()
     .prepare(
-      `SELECT u.id AS user_id, u.username, u.avatar_color, r.ign, r.team_name,
+      `SELECT u.id AS user_id, u.username, u.avatar_color, u.avatar, r.ign, r.team_name,
               e.placement, e.kills, e.placement_points, e.kill_points, e.total_points, e.prize_won
        FROM leaderboard_entries e
        JOIN users u ON u.id = e.user_id
@@ -248,6 +250,7 @@ export type MatchResultRow = {
   username: string;
   ign: string | null;
   avatar_color: string;
+  avatar: string | null;
 };
 
 export function getTournamentMatchResults(tournamentId: string): Promise<MatchResultRow[]> {
@@ -255,7 +258,7 @@ export function getTournamentMatchResults(tournamentId: string): Promise<MatchRe
     .prepare(
       `SELECT mr.match_id, mr.user_id, mr.placement, mr.kills,
               mr.placement_points, mr.kill_points, mr.total_points,
-              u.username, u.avatar_color, r.ign
+              u.username, u.avatar_color, u.avatar, r.ign
        FROM match_results mr
        JOIN matches m ON m.id = mr.match_id
        JOIN users u ON u.id = mr.user_id
@@ -388,6 +391,7 @@ export function getRecentWinners(limit = 6): Promise<
   {
     username: string;
     avatar_color: string;
+    avatar: string | null;
     prize_won: number;
     placement: number;
     title: string;
@@ -397,7 +401,7 @@ export function getRecentWinners(limit = 6): Promise<
 > {
   return getDb()
     .prepare(
-      `SELECT u.username, u.avatar_color, e.prize_won, e.placement, t.title, g.name AS game_name, g.accent
+      `SELECT u.username, u.avatar_color, u.avatar, e.prize_won, e.placement, t.title, g.name AS game_name, g.accent
        FROM leaderboard_entries e
        JOIN users u ON u.id = e.user_id
        JOIN tournaments t ON t.id = e.tournament_id

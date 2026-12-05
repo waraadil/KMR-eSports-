@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Avatar from "@/components/site/Avatar";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, X } from "lucide-react";
 import { formatINR, formatDateTime } from "@/lib/format";
@@ -14,6 +15,8 @@ export type WithdrawalRow = {
   created_at: string;
   username: string;
   email: string;
+  avatar_color: string | null;
+  avatar: string | null;
 };
 
 export default function WithdrawalsPanel({ withdrawals }: { withdrawals: WithdrawalRow[] }) {
@@ -53,6 +56,7 @@ export default function WithdrawalsPanel({ withdrawals }: { withdrawals: Withdra
           className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-5 py-4"
         >
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+            <Avatar username={w.username} color={w.avatar_color} avatar={w.avatar} size={30} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13.5px] font-semibold text-white">
                 {w.username} <span className="font-normal text-zinc-500">· {w.email}</span>

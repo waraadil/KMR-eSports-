@@ -31,7 +31,7 @@ export default async function AdminPage() {
     ? await getDb()
         .prepare(
           `SELECT w.id, w.amount, w.upi_id, w.status, w.note, w.created_at, w.processed_at,
-                  u.username, u.email
+                  u.username, u.email, u.avatar_color, u.avatar
            FROM withdrawals w JOIN users u ON u.id = w.user_id
            ORDER BY CASE w.status WHEN 'PENDING' THEN 0 ELSE 1 END, w.created_at DESC
            LIMIT 100`
@@ -52,7 +52,7 @@ export default async function AdminPage() {
     admin.role === "ADMIN"
       ? await getDb()
           .prepare(
-            "SELECT id, username, email, role, created_at FROM users ORDER BY created_at DESC LIMIT 100"
+            "SELECT id, username, email, role, avatar_color, avatar, created_at FROM users ORDER BY created_at DESC LIMIT 100"
           )
           .all<AdminUserRow>()
       : [];

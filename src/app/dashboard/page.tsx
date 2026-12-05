@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Avatar from "@/components/site/Avatar";
 import Image from "next/image";
 import {
   ArrowRight, Crosshair, Flame, Gamepad2, Radio, Swords, Target, Trophy,
@@ -11,7 +12,7 @@ import WalletCard from "@/components/dashboard/WalletCard";
 import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
 import { requireUser } from "@/lib/auth";
 import { getDashboardData } from "@/db/queries";
-import { formatDateTime, formatINR, initialOf } from "@/lib/format";
+import { formatDateTime, formatINR } from "@/lib/format";
 import { tierForPoints } from "@/lib/points";
 import { cn } from "@/lib/utils";
 
@@ -42,12 +43,13 @@ export default async function DashboardPage() {
         <Reveal>
           <div className="flex flex-wrap items-center justify-between gap-6">
             <div className="flex items-center gap-4">
-              <span
-                className="grid h-14 w-14 place-items-center rounded-2xl font-display text-xl font-bold text-void-950"
-                style={{ background: user.avatar_color }}
-              >
-                {initialOf(user.username)}
-              </span>
+              <Avatar
+                username={user.username}
+                color={user.avatar_color}
+                avatar={user.avatar}
+                size={56}
+                className="rounded-2xl"
+              />
               <div>
                 <p className="font-tech text-[10px] uppercase tracking-[0.24em] text-zinc-500">
                   Player command centre

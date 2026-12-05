@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ themed-icon layer: single-colour silhouette, tinted by the
+<!-- Android 13+ themed-icon layer: single-colour K silhouette, tinted by the
      launcher. Same geometry as ic_launcher_foreground. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -7,22 +7,21 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="1.55"
-        android:scaleY="1.55"
-        android:translateX="26.1"
-        android:translateY="26.1">
+        android:scaleX="0.85"
+        android:scaleY="0.85"
+        android:translateX="11.5"
+        android:translateY="11.5">
         <path
-            android:fillColor="#00000000"
-            android:pathData="M18,1.5 L33,10 L33,26 L18,34.5 L3,26 L3,10 Z"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineJoin="round"
-            android:strokeWidth="2.6" />
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M36,23 H36 A12,12 0 0 1 48,35 V65 A12,12 0 0 1 36,77 H36 A12,12 0 0 1 24,65 V35 A12,12 0 0 1 36,23 Z" />
         <path
-            android:fillColor="#00000000"
-            android:pathData="M12,9 L12,27 M12,17.5 L22,9 M13.6,16.4 L23,27"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeLineJoin="round"
-            android:strokeWidth="3" />
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M29,45 H61 A5,5 0 0 1 66,50 V50 A5,5 0 0 1 61,55 H29 A5,5 0 0 1 24,50 V50 A5,5 0 0 1 29,45 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M61.5,23 H66.5 A9.5,9.5 0 0 1 76,32.5 V32.5 A9.5,9.5 0 0 1 66.5,42 H61.5 A9.5,9.5 0 0 1 52,32.5 V32.5 A9.5,9.5 0 0 1 61.5,23 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M61.5,58 H66.5 A9.5,9.5 0 0 1 76,67.5 V67.5 A9.5,9.5 0 0 1 66.5,77 H61.5 A9.5,9.5 0 0 1 52,67.5 V67.5 A9.5,9.5 0 0 1 61.5,58 Z" />
     </group>
 </vector>
