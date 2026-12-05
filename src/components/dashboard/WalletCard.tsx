@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowUpRight, ArrowDownLeft, IndianRupee, Loader2, Wallet } from "lucide-react";
 import { formatINR } from "@/lib/format";
+import { MIN_WITHDRAW_PAISE } from "@/lib/wallet";
 
 type Tab = "withdraw" | "add";
 
@@ -36,8 +37,8 @@ export default function WalletCard({
   const amountPaise = () => Math.round(parseFloat(amount || "0") * 100);
 
   async function withdraw() {
-    if (balance < 100) {
-      setMsg("You need at least ₹1 in the wallet.");
+    if (balance < MIN_WITHDRAW_PAISE) {
+      setMsg(`Minimum withdrawal is ${formatINR(MIN_WITHDRAW_PAISE)}.`);
       return;
     }
     if (!/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/.test(upiId.trim())) {
@@ -221,6 +222,7 @@ export default function WalletCard({
         <div className="mt-5 space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <p className="text-[12.5px] text-zinc-400">
             The full balance is paid out to your UPI ID and settled within 24 hours.
+            Minimum withdrawal is {formatINR(MIN_WITHDRAW_PAISE)}.
           </p>
           <input
             className="input !py-2.5 text-[13px]"
