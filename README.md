@@ -2,7 +2,7 @@
 
 A production-grade, full-stack competitive gaming tournament platform — host and play paid & free tournaments across BGMI, Valorant, Free Fire MAX, Call of Duty: Mobile, EA FC and Counter-Strike 2.
 
-![Stack](https://img.shields.io/badge/Next.js-14-black) ![DB](https://img.shields.io/badge/SQLite-node%3Asqlite-blue) ![Payments](https://img.shields.io/badge/Payments-Razorpay-orange)
+![Stack](https://img.shields.io/badge/Next.js-14-black) ![DB](https://img.shields.io/badge/SQLite-Turso%20%2F%20libSQL-blue) ![Payments](https://img.shields.io/badge/Payments-Razorpay-orange) ![Android](https://img.shields.io/badge/Android-Capacitor-green)
 
 ## Features
 
@@ -10,6 +10,8 @@ A production-grade, full-stack competitive gaming tournament platform — host a
 - **Payments** — Razorpay order + signature-verified checkout (drops into a built-in sandbox gateway with the same lifecycle when keys aren't configured). Escrow-style: slot is granted only after server-side verification; auto-refund state if a lobby fills mid-checkout.
 - **Points table & leaderboard** — PMGC-style placement points + 1 pt per finish, aggregated into a season leaderboard with tiers (Rookie → Conqueror), per-game filters, podium view and per-tournament standings.
 - **Player dashboard** — wallet with ring chart and UPI withdrawals, match schedule, registrations, result history, notifications.
+- **Player profiles** — change display name, upload an avatar, edit bio/color and password at `/profile` (avatar shown in the navbar and on the leaderboard).
+- **Android app** — Capacitor shell (`gg.kmr.esports`) loading the hosted site; see [`ANDROID.md`](ANDROID.md) for the toolchain and release build.
 - **Admin control room** — overview KPIs (GMV, payouts, lobbies), one-click lifecycle controls, tournament creation form, and a results publisher that atomically writes standings, credits prize money and notifies players.
 - **Auth** — credentials auth with bcrypt hashing, JWT sessions (httpOnly cookies), route protection via middleware, rate-limited auth endpoints.
 
