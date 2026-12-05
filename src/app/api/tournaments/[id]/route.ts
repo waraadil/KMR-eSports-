@@ -285,6 +285,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
       // Give wallet-paid entry fees back before the rows disappear.
       await refundWalletEntries(tx, params.id, t.title, "tournament deleted");
       await tx.prepare("DELETE FROM payments WHERE tournament_id = ? AND gateway = 'wallet'").run(params.id);
+      await tx.prepare("DELETE FROM lobby_pushes WHERE tournament_id = ?").run(params.id);
       // per-map scores hang off matches, not the tournament — remove first
       await tx
         .prepare(
