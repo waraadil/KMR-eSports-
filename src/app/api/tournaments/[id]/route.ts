@@ -3,8 +3,9 @@ import { getDb } from "@/db";
 import { getSession } from "@/lib/auth";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { notifyUsers } from "@/lib/notify";
-import { lobbyPhase, lobbyRevealAtMs, LOBBY_PUBLISH_WINDOW_MS } from "@/lib/lobby";
-import { timeUntil } from "@/lib/format";
+import { lobbyPhase, LOBBY_PUBLISH_WINDOW_MS } from "@/lib/lobby";
+import { formatDateTime, formatINR } from "@/lib/format";
+import { claimStage, pushLobbyCountdown, pushLobbyReveal } from "@/lib/lobby-push";
 import { refundWalletEntries } from "@/lib/refunds";
 import { z } from "zod";
 
@@ -44,7 +45,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const db = getDb();
 
     const tournament = await db
-      .prepare("SELECT id, status, title, starts_at, room_id, room_password FROM tournaments WHERE id = ?")
+      .prepare(
+        `SELECT id, status, title, starts_at, room_id, room_password, entry_fee, prize_pool,
+                max_slots, map, format, platform
+         FROM tournaments WHERE id = ?`
+      )
       .get<{
         id: string;
         status: string;
@@ -52,6 +57,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
         starts_at: string;
         room_id: string | null;
         room_password: string | null;
+        entry_fee: number;
+        prize_pool: number;
+        max_slots: number;
+        map: string;
+        format: string;
+        platform: string;
       }>(params.id);
     if (!tournament) return jsonError("Tournament not found.", 404);
 
@@ -175,51 +186,65 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     }
     if (!sets.length && !body.notifyRoom) return jsonError("Nothing to update.", 400);
 
+    // Everything a confirmed participant should hear about. Room credentials
+    // are deliberately never part of this - they have their own gated push.
+    const changes: string[] = [];
+    if (body.title !== undefined && body.title !== tournament.title) changes.push(`Name: ${body.title}`);
+    if (body.startsAt !== undefined && nextStartsAt !== tournament.starts_at)
+      changes.push(`Start: ${formatDateTime(nextStartsAt)}`);
+    if (body.entryFeePaise !== undefined && body.entryFeePaise !== tournament.entry_fee)
+      changes.push(`Entry: ${formatINR(body.entryFeePaise)}`);
+    if (body.prizePoolPaise !== undefined && body.prizePoolPaise !== tournament.prize_pool)
+      changes.push(`Prize: ${formatINR(body.prizePoolPaise)}`);
+    if (body.maxSlots !== undefined && body.maxSlots !== tournament.max_slots)
+      changes.push(`Slots: ${body.maxSlots}`);
+    if (body.map !== undefined && body.map !== tournament.map) changes.push(`Map: ${body.map || "TBA"}`);
+    if (body.format !== undefined && body.format !== tournament.format) changes.push(`Format: ${body.format}`);
+    if (body.platform !== undefined && body.platform !== tournament.platform)
+      changes.push(`Platform: ${body.platform}`);
+    if (body.gameId !== undefined) changes.push("Game changed");
+    if (body.description !== undefined) changes.push("Description updated");
+    if (body.rules !== undefined) changes.push("Rules updated");
+    if (body.status !== undefined && body.status !== tournament.status) {
+      if (body.status === "LIVE") changes.push("It's LIVE now");
+      else if (body.status === "CANCELLED") changes.push("Tournament cancelled");
+      else if (body.status === "UPCOMING") changes.push("Back to upcoming");
+    }
+
     await db.transaction(async (tx) => {
       if (sets.length) {
         await tx.prepare(`UPDATE tournaments SET ${sets.join(", ")} WHERE id = ?`).run(...vals, params.id);
+      }
+      if (changes.length) {
+        const regs = await tx
+          .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
+          .all<{ user_id: string }>(params.id);
+        if (regs.length) {
+          await notifyUsers(
+            tx,
+            regs.map((r) => r.user_id),
+            `Tournament updated: ${body.title ?? tournament.title}`,
+            changes.join(" · ").slice(0, 300),
+            "tournament"
+          );
+        }
+      }
+      // A moved start time re-arms the lobby countdown at the new window.
+      if (body.startsAt !== undefined && nextStartsAt !== tournament.starts_at) {
+        await tx.prepare("DELETE FROM lobby_pushes WHERE tournament_id = ?").run(params.id);
       }
       if (body.status === "CANCELLED" && tournament.status !== "CANCELLED") {
         await refundWalletEntries(tx, params.id, tournament.title, "tournament cancelled");
       }
       if (body.notifyRoom) {
-        const regs = await tx
-          .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
-          .all<{ user_id: string }>(params.id);
-        if (phase === "countdown") {
-          // 20→5 min out: announce the countdown WITHOUT the credentials in
-          // any visible text. The push is data-only so the device renders a
-          // native chronometer and arms an alarm for T-5; the credentials ride
-          // along in the data payload only (TLS to the registrant's own
-          // device), never in the tray or the in-app row before the reveal.
-          const title = `Lobby countdown — ${tournament.title}`;
-          const bodyText = `Starts ${timeUntil(tournament.starts_at)} from now. Room ID and password reveal at the 5-minute mark.`;
-          const data = {
-            tournamentId: tournament.id,
-            tournamentTitle: tournament.title,
-            startsAtMs: String(startsAtMs),
-            revealAtMs: String(lobbyRevealAtMs(startsAtMs)),
-            roomId: effectiveRoomId ?? "",
-            roomPassword:
-              (body.roomPassword !== undefined ? body.roomPassword : tournament.room_password) ?? "",
-            title,
-            body: bodyText,
-          };
-          for (const r of regs) {
-            await notifyUsers(tx, [r.user_id], title, bodyText, "lobby_countdown", {
-              dataOnly: true,
-              data,
-            });
-          }
-        } else {
-          // T-5 or later: reveal now — credentials go straight into the tray.
-          const password =
-            (body.roomPassword !== undefined ? body.roomPassword : tournament.room_password) ?? "";
-          const bodyText = `${tournament.title} — the room is live. Room ID: ${effectiveRoomId}${
-            password ? ` · Password: ${password}` : ""
-          }. Join the lobby!`;
-          for (const r of regs) {
-            await notifyUsers(tx, [r.user_id], "Lobby is open", bodyText, "tournament");
+        const fresh = await tx
+          .prepare("SELECT id, title, starts_at, room_id, room_password, status FROM tournaments WHERE id = ?")
+          .get<{ id: string; title: string; starts_at: string; room_id: string | null; room_password: string | null; status: string }>(params.id);
+        if (fresh) {
+          if (phase === "countdown") {
+            if (await claimStage(tx, params.id, "countdown")) await pushLobbyCountdown(tx, fresh);
+          } else if (await claimStage(tx, params.id, "reveal")) {
+            await pushLobbyReveal(tx, fresh);
           }
         }
       }

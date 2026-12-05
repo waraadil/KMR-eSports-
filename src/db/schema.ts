@@ -166,6 +166,12 @@ CREATE TABLE IF NOT EXISTS deposits (
 );
 CREATE INDEX IF NOT EXISTS idx_dep_status ON deposits(status);
 
+CREATE TABLE IF NOT EXISTS lobby_pushes (
+  tournament_id TEXT PRIMARY KEY REFERENCES tournaments(id),
+  countdown_sent TEXT,
+  reveal_sent   TEXT
+);
+
 CREATE TABLE IF NOT EXISTS match_results (
   id               TEXT PRIMARY KEY,
   match_id         TEXT NOT NULL REFERENCES matches(id),
