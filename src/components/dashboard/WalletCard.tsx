@@ -6,8 +6,7 @@ import { motion } from "framer-motion";
 import { ArrowUpRight, ArrowDownLeft, IndianRupee, Loader2, Wallet } from "lucide-react";
 import { formatINR } from "@/lib/format";
 import { MIN_WITHDRAW_PAISE } from "@/lib/wallet";
-
-type Tab = "withdraw" | "add";
+import AddMoneyModal from "./AddMoneyModal";
 
 export default function WalletCard({
   balance,
@@ -21,20 +20,14 @@ export default function WalletCard({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [tab, setTab] = useState<Tab | null>(null);
+  const [showWithdraw, setShowWithdraw] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [upiId, setUpiId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [utr, setUtr] = useState("");
-  const [copied, setCopied] = useState(false);
-
-  const depositUpi = process.env.NEXT_PUBLIC_DEPOSIT_UPI ?? "";
 
   // ring shows how much of lifetime earnings remains in balance
   const pct = lifetime > 0 ? Math.min(1, balance / lifetime) : 0;
   const R = 52;
   const C = 2 * Math.PI * R;
-
-  const amountPaise = () => Math.round(parseFloat(amount || "0") * 100);
 
   async function withdraw() {
     if (balance < MIN_WITHDRAW_PAISE) {
@@ -56,53 +49,12 @@ export default function WalletCard({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Withdrawal failed");
       setMsg("Withdrawal queued — paid out within 24h. Track it in notifications.");
-      setTab(null);
+      setShowWithdraw(false);
       router.refresh();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Withdrawal failed");
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function deposit() {
-    if (amountPaise() < 100) {
-      setMsg("Enter an amount (₹1 or more).");
-      return;
-    }
-    if (!/^[a-zA-Z0-9]{6,40}$/.test(utr.trim())) {
-      setMsg("Enter the UTR / transaction reference from your payment app.");
-      return;
-    }
-    setBusy(true);
-    setMsg("");
-    try {
-      const res = await fetch("/api/wallet/deposit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountPaise: amountPaise(), utr: utr.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Deposit failed");
-      setMsg("Deposit submitted — the wallet is credited once it's verified.");
-      setAmount("");
-      setUtr("");
-      setTab(null);
-      router.refresh();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Deposit failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function copyUpi() {
-    try {
-      await navigator.clipboard.writeText(depositUpi);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* clipboard blocked */
     }
   }
 
@@ -150,13 +102,19 @@ export default function WalletCard({
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <button
-              onClick={() => { setTab(tab === "add" ? null : "add"); setMsg(""); }}
+              onClick={() => {
+                setAddOpen(true);
+                setMsg("");
+              }}
               className="btn-accent inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 font-tech text-[10px] font-bold uppercase tracking-[0.14em]"
             >
               <ArrowDownLeft size={12} /> Add money
             </button>
             <button
-              onClick={() => { setTab(tab === "withdraw" ? null : "withdraw"); setMsg(""); }}
+              onClick={() => {
+                setShowWithdraw((v) => !v);
+                setMsg("");
+              }}
               className="btn-ghost inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 font-tech text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-300"
             >
               <ArrowUpRight size={12} /> Withdraw
@@ -165,60 +123,7 @@ export default function WalletCard({
         </div>
       </div>
 
-      {tab === "add" && (
-        <div className="mt-5 space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
-          <p className="font-tech text-[10px] uppercase tracking-[0.18em] text-zinc-500">1 · Pay by UPI</p>
-          {depositUpi ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 basis-full truncate rounded-lg bg-black/30 px-3 py-2 font-tech text-[13px] text-accent sm:basis-0">{depositUpi}</code>
-              <button
-                onClick={copyUpi}
-                className="shrink-0 rounded-full border border-white/10 px-3 py-1.5 font-tech text-[9.5px] uppercase tracking-[0.14em] text-zinc-300"
-              >
-                {copied ? "Copied" : "Copy"}
-              </button>
-              <a
-                href={`upi://pay?pa=${encodeURIComponent(depositUpi)}&pn=KMR%20eSports${amountPaise() ? `&am=${(amountPaise() / 100).toFixed(2)}` : ""}&cu=INR`}
-                className="shrink-0 rounded-full bg-white/[0.08] px-3 py-1.5 font-tech text-[9.5px] uppercase tracking-[0.14em] text-white"
-              >
-                Open UPI app
-              </a>
-            </div>
-          ) : (
-            <p className="text-[12.5px] text-zinc-400">
-              Deposits are disabled until the KMR UPI ID is configured (NEXT_PUBLIC_DEPOSIT_UPI).
-            </p>
-          )}
-          <p className="font-tech text-[10px] uppercase tracking-[0.18em] text-zinc-500">2 · Enter amount + reference</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              className="input !py-2.5 text-[13px] sm:w-32"
-              placeholder="₹ Amount"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
-            />
-            <input
-              className="input !py-2.5 text-[13px]"
-              placeholder="UTR / transaction reference"
-              value={utr}
-              onChange={(e) => setUtr(e.target.value)}
-              autoCapitalize="characters"
-              autoCorrect="off"
-            />
-          </div>
-          <button
-            onClick={deposit}
-            disabled={busy || !depositUpi}
-            className="btn-accent inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 font-tech text-[11px] font-bold uppercase tracking-[0.14em] disabled:opacity-50"
-          >
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <ArrowDownLeft size={13} />}
-            Submit deposit
-          </button>
-        </div>
-      )}
-
-      {tab === "withdraw" && (
+      {showWithdraw && (
         <div className="mt-5 space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <p className="text-[12.5px] text-zinc-400">
             The full balance is paid out to your UPI ID and settled within 24 hours.
@@ -270,6 +175,8 @@ export default function WalletCard({
       )}
 
       {msg && <p className="mt-4 text-[12px] font-medium text-zinc-400">{msg}</p>}
+
+      {addOpen && <AddMoneyModal onClose={() => setAddOpen(false)} />}
     </div>
   );
 }

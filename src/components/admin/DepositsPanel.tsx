@@ -10,6 +10,7 @@ export type DepositRow = {
   id: string;
   amount: number;
   utr: string;
+  remark: string;
   status: "PENDING" | "APPROVED" | "REJECTED";
   created_at: string;
   username: string;
@@ -59,6 +60,7 @@ export default function DepositsPanel({ deposits }: { deposits: DepositRow[] }) 
                   {d.username} <span className="font-normal text-zinc-500">· {d.email}</span>
                 </p>
                 <p className="mt-0.5 font-tech text-[12px] text-accent">UTR {d.utr}</p>
+                {d.remark && <p className="mt-0.5 truncate font-tech text-[11px] text-zinc-400">Remark {d.remark}</p>}
                 <p className="mt-0.5 text-[11px] text-zinc-500">{formatDateTime(d.created_at)}</p>
               </div>
             </div>
