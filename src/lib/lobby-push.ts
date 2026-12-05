@@ -1,7 +1,7 @@
 import { getDb, nowIso, type DbLike } from "@/db";
 import { notifyUsers } from "@/lib/notify";
-import { timeUntil } from "@/lib/format";
-import { lobbyPhase, lobbyRevealAtMs } from "@/lib/lobby";
+import { formatDateTime, timeUntil } from "@/lib/format";
+import { lobbyPhase } from "@/lib/lobby";
 
 type LobbyTournament = {
   id: string;
@@ -36,25 +36,26 @@ async function registrants(db: DbLike, tournamentId: string): Promise<{ user_id:
     .all<{ user_id: string }>(tournamentId);
 }
 
+/**
+ * A normal notification, not a data-only one: OEMs like MIUI kill background
+ * data handling unless the user fiddles with battery settings, while normal
+ * messages are displayed by Play Services with no settings. Same tray tag for
+ * both stages, so the T-5 reveal replaces the countdown in place.
+ */
+function lobbyTag(tournamentId: string): string {
+  return `lobby_${tournamentId}`;
+}
+
 export async function pushLobbyCountdown(db: DbLike, t: LobbyTournament): Promise<void> {
   const startsAtMs = Date.parse(t.starts_at);
   if (!Number.isFinite(startsAtMs)) return;
   const title = `Lobby countdown — ${t.title}`;
-  const bodyText = `Starts ${timeUntil(t.starts_at)} from now. Room ID and password reveal at the 5-minute mark.`;
-  const data = {
-    tournamentId: t.id,
-    tournamentTitle: t.title,
-    startsAtMs: String(startsAtMs),
-    revealAtMs: String(lobbyRevealAtMs(startsAtMs)),
-    // The phone clock may be off; the device computes skew from this.
-    serverNowMs: String(Date.now()),
-    roomId: t.room_id ?? "",
-    roomPassword: t.room_password ?? "",
-    title,
-    body: bodyText,
-  };
+  const bodyText = `Starts at ${formatDateTime(t.starts_at)} (${timeUntil(t.starts_at)}). Room ID and password at the 5-minute mark.`;
   for (const r of await registrants(db, t.id)) {
-    await notifyUsers(db, [r.user_id], title, bodyText, "lobby_countdown", { dataOnly: true, data });
+    await notifyUsers(db, [r.user_id], title, bodyText, "lobby_countdown", {
+      tag: lobbyTag(t.id),
+      data: { tournamentId: t.id, slug: "" },
+    });
   }
 }
 
@@ -63,7 +64,10 @@ export async function pushLobbyReveal(db: DbLike, t: LobbyTournament): Promise<v
     t.room_password ? ` · Password: ${t.room_password}` : ""
   }. Join the lobby!`;
   for (const r of await registrants(db, t.id)) {
-    await notifyUsers(db, [r.user_id], "Lobby is open", bodyText, "tournament");
+    await notifyUsers(db, [r.user_id], "Lobby is open", bodyText, "tournament", {
+      tag: lobbyTag(t.id),
+      data: { tournamentId: t.id },
+    });
   }
 }
 

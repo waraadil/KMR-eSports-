@@ -27,6 +27,11 @@ export type PushPayload = {
    * chronometer notification and arms the T-5 reveal alarm.
    */
   dataOnly?: boolean;
+  /**
+   * Tray tag: a later push with the same tag replaces this notification
+   * (the T-20 countdown becomes the T-5 reveal in place).
+   */
+  tag?: string;
 };
 
 /**
@@ -72,7 +77,10 @@ export function buildFcmMessage(token: string, payload: PushPayload) {
         // MUST match PushPlugin.CHANNEL_ID / the manifest meta-data: the
         // channel has to exist on the device (created on app start) or the
         // system tray drops the notification without a word.
-        notification: { channel_id: FCM_CHANNEL_ID },
+        notification: {
+          channel_id: FCM_CHANNEL_ID,
+          ...(payload.tag ? { tag: payload.tag } : {}),
+        },
       },
     },
   };
