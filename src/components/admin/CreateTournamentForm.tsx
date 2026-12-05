@@ -3,27 +3,69 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, Plus, X } from "lucide-react";
-import type { Game } from "@/db/queries";
+import type { Game, TournamentWithMeta } from "@/db/queries";
 
-export default function CreateTournamentForm({ games }: { games: Game[] }) {
+/** ISO instant → the local `datetime-local` value the input expects. */
+function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export default function CreateTournamentForm({
+  games,
+  tournament,
+}: {
+  games: Game[];
+  /** Present = edit mode (PATCH the same fields instead of creating). */
+  tournament?: TournamentWithMeta;
+}) {
   const router = useRouter();
+  const editing = Boolean(tournament);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [rules, setRules] = useState<string[]>([""]);
-  const [form, setForm] = useState({
-    title: "",
-    gameId: games[0]?.id ?? "",
-    description: "",
-    format: "Squad",
-    mode: "TPP",
-    map: "",
-    platform: "Mobile",
-    entryFee: "99",
-    prizePool: "5000",
-    maxSlots: "100",
-    startsAt: "",
-    featured: false,
+  const [saved, setSaved] = useState("");
+  const [rules, setRules] = useState<string[]>(() => {
+    if (!tournament) return [""];
+    try {
+      const parsed = JSON.parse(tournament.rules) as string[];
+      return parsed.length ? parsed : [""];
+    } catch {
+      return [""];
+    }
   });
+  const [form, setForm] = useState(() =>
+    tournament
+      ? {
+          title: tournament.title,
+          gameId: tournament.game_id,
+          description: tournament.description,
+          format: tournament.format,
+          mode: tournament.mode,
+          map: tournament.map,
+          platform: tournament.platform,
+          entryFee: String(tournament.entry_fee / 100),
+          prizePool: String(tournament.prize_pool / 100),
+          maxSlots: String(tournament.max_slots),
+          startsAt: toLocalInput(tournament.starts_at),
+          featured: Boolean(tournament.featured),
+        }
+      : {
+          title: "",
+          gameId: games[0]?.id ?? "",
+          description: "",
+          format: "Squad",
+          mode: "TPP",
+          map: "",
+          platform: "Mobile",
+          entryFee: "99",
+          prizePool: "5000",
+          maxSlots: "100",
+          startsAt: "",
+          featured: false,
+        }
+  );
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -31,10 +73,11 @@ export default function CreateTournamentForm({ games }: { games: Game[] }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setSaved("");
     setBusy(true);
     try {
-      const res = await fetch("/api/tournaments", {
-        method: "POST",
+      const res = await fetch(editing ? `/api/tournaments/${tournament!.id}` : "/api/tournaments", {
+        method: editing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: form.title,
@@ -53,11 +96,17 @@ export default function CreateTournamentForm({ games }: { games: Game[] }) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Could not create tournament");
-      router.push(`/admin`);
-      router.refresh();
+      if (!res.ok) throw new Error(data.error || (editing ? "Could not save tournament" : "Could not create tournament"));
+      if (editing) {
+        setSaved("Saved.");
+        router.refresh();
+        setBusy(false);
+      } else {
+        router.push(`/admin`);
+        router.refresh();
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create tournament");
+      setError(err instanceof Error ? err.message : "Could not save tournament");
       setBusy(false);
     }
   }
@@ -185,6 +234,7 @@ export default function CreateTournamentForm({ games }: { games: Game[] }) {
       </div>
 
       {error && <p className="text-[13px] font-medium text-red-400">{error}</p>}
+      {saved && <p className="text-[13px] font-medium text-emerald-400">{saved}</p>}
 
       <button
         type="submit"
@@ -192,7 +242,7 @@ export default function CreateTournamentForm({ games }: { games: Game[] }) {
         className="btn-accent flex w-full items-center justify-center gap-2 rounded-full py-4 font-tech text-[13px] font-bold uppercase tracking-[0.16em] disabled:opacity-60 md:w-auto md:px-10"
       >
         {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={15} />}
-        Publish tournament
+        {editing ? "Save changes" : "Publish tournament"}
       </button>
     </form>
   );

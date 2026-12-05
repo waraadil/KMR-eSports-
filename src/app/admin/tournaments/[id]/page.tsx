@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ClipboardList, Layers, Radio, Trophy, Users } from "lucide-react";
+import { ArrowLeft, ClipboardList, Layers, Pencil, Radio, Trophy, Users } from "lucide-react";
 import PageShell from "@/components/site/PageShell";
 import Section from "@/components/site/Section";
 import Reveal from "@/components/motion/Reveal";
@@ -9,12 +9,14 @@ import MatchManager, { type MatchRow } from "@/components/admin/MatchManager";
 import RoomControl from "@/components/admin/RoomControl";
 import DeleteTournamentButton from "@/components/admin/DeleteTournamentButton";
 import StatusControl from "@/components/admin/StatusControl";
+import CreateTournamentForm from "@/components/admin/CreateTournamentForm";
 import { requireAdmin } from "@/lib/auth";
 import { getDb } from "@/db";
 import {
   getRegistrationsForTournament,
   getTournamentById,
   getTournamentMatchResults,
+  listGames,
   type MatchResultRow,
 } from "@/db/queries";
 import { formatDateTime, formatINR } from "@/lib/format";
@@ -28,6 +30,7 @@ export default async function ManageTournamentPage({ params }: { params: { id: s
   const t = await getTournamentById(params.id);
   if (!t) notFound();
   const registrations = await getRegistrationsForTournament(t.id);
+  const games = await listGames();
   const completed = t.status === "COMPLETED";
   const matches = await getDb()
     .prepare(
@@ -145,6 +148,19 @@ export default async function ManageTournamentPage({ params }: { params: { id: s
             </div>
           </Reveal>
         </div>
+
+        <Reveal delay={0.16} className="mt-6">
+          <div id="edit" className="scroll-mt-28">
+            <h2 className="mb-4 flex items-center gap-2.5 font-display text-lg font-bold text-white">
+              <Pencil size={17} className="text-accent" /> Edit tournament
+            </h2>
+            <p className="mb-6 max-w-2xl text-[13px] text-zinc-500">
+              Change any detail — including the start date and time (this re-times the lobby window
+              and the countdown). Saving the prize pool also re-splits the payout (50/30/20).
+            </p>
+            <CreateTournamentForm games={games} tournament={t} />
+          </div>
+        </Reveal>
       </Section>
     </PageShell>
   );

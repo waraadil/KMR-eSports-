@@ -50,18 +50,31 @@ export default function WithdrawalsPanel({ withdrawals }: { withdrawals: Withdra
       {withdrawals.map((w) => (
         <div
           key={w.id}
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] px-5 py-4"
+          className="rounded-xl border border-white/[0.07] bg-white/[0.02] px-5 py-4"
         >
-          <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-semibold text-white">
-              {w.username} <span className="font-normal text-zinc-500">· {w.email}</span>
-            </p>
-            <p className="mt-0.5 font-tech text-[12px] text-accent">{w.upi_id}</p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">{formatDateTime(w.created_at)}</p>
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13.5px] font-semibold text-white">
+                {w.username} <span className="font-normal text-zinc-500">· {w.email}</span>
+              </p>
+              <p className="mt-0.5 break-all font-tech text-[12px] text-accent">{w.upi_id}</p>
+              <p className="mt-0.5 text-[11px] text-zinc-500">{formatDateTime(w.created_at)}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5">
+              <p className="font-display text-[16px] font-bold text-white">{formatINR(w.amount)}</p>
+              {w.status !== "PENDING" && (
+                <span
+                  className={`rounded-full px-3 py-1 font-tech text-[10px] font-bold uppercase tracking-[0.14em] ${
+                    w.status === "PAID" ? "bg-emerald-400/15 text-emerald-300" : "bg-red-500/15 text-red-400"
+                  }`}
+                >
+                  {w.status}
+                </span>
+              )}
+            </div>
           </div>
-          <p className="font-display text-[16px] font-bold text-white">{formatINR(w.amount)}</p>
-          {w.status === "PENDING" ? (
-            <div className="flex gap-2">
+          {w.status === "PENDING" && (
+            <div className="mt-3 flex flex-wrap gap-2">
               <button
                 onClick={() => settle(w.id, "PAID")}
                 disabled={busyId === w.id}
@@ -78,14 +91,6 @@ export default function WithdrawalsPanel({ withdrawals }: { withdrawals: Withdra
                 <X size={12} /> Reject + refund
               </button>
             </div>
-          ) : (
-            <span
-              className={`rounded-full px-3 py-1 font-tech text-[10px] font-bold uppercase tracking-[0.14em] ${
-                w.status === "PAID" ? "bg-emerald-400/15 text-emerald-300" : "bg-red-500/15 text-red-400"
-              }`}
-            >
-              {w.status}
-            </span>
           )}
         </div>
       ))}
