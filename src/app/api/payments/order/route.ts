@@ -4,8 +4,9 @@ import { getTournamentById, getRegistrationFor } from "@/db/queries";
 import { getSession } from "@/lib/auth";
 import { cashfreeEnv, createGatewayOrder, paymentMode, publicRazorpayKeyId } from "@/lib/payments";
 import { registrationInputSchema } from "@/lib/validators";
-import { handleRouteError, jsonError } from "@/lib/api";
+import { handleRouteError, HttpError, jsonError } from "@/lib/api";
 import { rateLimit } from "@/lib/ratelimit";
+import { completeRegistration, RegistrationError } from "@/lib/registration";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,43 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getDb();
+
+    // Wallet mode (no gateway configured): debit the balance and register the
+    // slot in one transaction. The wallet is topped up by admin-approved UPI
+    // deposits, so no payment gateway is involved at all.
+    if (paymentMode() === "wallet") {
+      try {
+        await db.transaction(async (tx) => {
+          const debited = await tx
+            .prepare("UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ? AND wallet_balance >= ?")
+            .run(tournament.entry_fee, session.sub, tournament.entry_fee);
+          if (debited.changes !== 1) {
+            throw new HttpError("Insufficient wallet balance. Add money from your dashboard first.", 402);
+          }
+          await tx
+            .prepare(
+              `INSERT INTO wallet_transactions (id, user_id, amount, type, note, created_at)
+               VALUES (?, ?, ?, 'ENTRY_FEE', ?, ?)`
+            )
+            .run(newId("wtx"), session.sub, -tournament.entry_fee, `Entry fee for ${tournament.title}`, nowIso());
+          await completeRegistration({
+            tournament,
+            userId: session.sub,
+            username: session.username,
+            ign: body.ign,
+            teamName: body.teamName,
+          });
+        });
+      } catch (err) {
+        if (err instanceof RegistrationError) {
+          // Lobby filled mid-transaction: the debit rolled back with it.
+          return jsonError(err.message, err.status);
+        }
+        throw err;
+      }
+      return NextResponse.json({ ok: true, mode: "wallet", slug: tournament.slug });
+    }
+
     const receipt = newId("rcpt").slice(0, 32);
     const origin = new URL(req.url).origin;
     const order = await createGatewayOrder({

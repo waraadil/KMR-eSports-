@@ -16,8 +16,8 @@ describe("payments", () => {
     delete process.env.CASHFREE_CLIENT_SECRET;
   });
 
-  it("mock mode without keys in non-production", () => {
-    expect(paymentMode()).toBe("mock");
+  it("wallet mode without gateway keys (UPI deposits top it up)", () => {
+    expect(paymentMode()).toBe("wallet");
   });
 
   it("razorpay mode with keys", () => {

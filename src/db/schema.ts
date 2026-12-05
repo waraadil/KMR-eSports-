@@ -153,6 +153,18 @@ CREATE TABLE IF NOT EXISTS withdrawals (
 );
 CREATE INDEX IF NOT EXISTS idx_wd_status ON withdrawals(status);
 
+CREATE TABLE IF NOT EXISTS deposits (
+  id           TEXT PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES users(id),
+  amount       INTEGER NOT NULL,
+  utr          TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+  note         TEXT NOT NULL DEFAULT '',
+  created_at   TEXT NOT NULL,
+  processed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_dep_status ON deposits(status);
+
 CREATE TABLE IF NOT EXISTS match_results (
   id               TEXT PRIMARY KEY,
   match_id         TEXT NOT NULL REFERENCES matches(id),
