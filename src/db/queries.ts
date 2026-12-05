@@ -65,8 +65,10 @@ export function listTournaments(filters?: {
   fee?: "free" | "paid";
   q?: string;
   limit?: number;
+  /** Admin ops: include CANCELLED rows so they can still be managed/deleted. */
+  includeCancelled?: boolean;
 }): Promise<TournamentWithMeta[]> {
-  const where: string[] = ["t.status != 'CANCELLED'"];
+  const where: string[] = [filters?.includeCancelled ? "1=1" : "t.status != 'CANCELLED'"];
   const params: SqlParam[] = [];
 
   if (filters?.status && filters.status !== "ALL") {

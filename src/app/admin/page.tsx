@@ -21,7 +21,10 @@ export const metadata = { title: "Admin" };
 export default async function AdminPage() {
   const admin = await requireAdmin();
   const isAdmin = admin.role === "ADMIN";
-  const [overview, tournaments] = await Promise.all([getAdminOverview(), listTournaments({})]);
+  const [overview, tournaments] = await Promise.all([
+    getAdminOverview(),
+    listTournaments({ includeCancelled: true }),
+  ]);
   // Money movement (withdrawals, GMV, prizes) is ADMIN-only; organizers run
   // tournaments and support. The withdrawals API enforces the same split.
   const withdrawals = isAdmin
