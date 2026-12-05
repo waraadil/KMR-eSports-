@@ -79,15 +79,23 @@ public final class LobbyNotif {
     /** Chronometer counting down to the tournament start, armed from T-20. */
     private static void showCountdown(Context ctx, String tournamentId, long startsAtMs, String title, String body) {
         PushPlugin.ensureChannel(ctx);
+        String startLabel = new java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
+            .format(new java.util.Date(startsAtMs));
         Notification n = new NotificationCompat.Builder(ctx, PushPlugin.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(ctx, R.color.kmr_notification))
             .setContentTitle(title)
             .setContentText(body)
+            // The chronometer is only one line in the collapsed view; the
+            // start time is also written out so the alert is never "blank".
+            .setSubText("Starts at " + startLabel)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openApp(ctx))
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(true)
             .setWhen(startsAtMs)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
