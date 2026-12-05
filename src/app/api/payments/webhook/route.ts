@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, nowIso } from "@/db";
-import { verifyWebhookSignature } from "@/lib/payments";
+import { verifyCashfreeWebhookSignature, verifyWebhookSignature } from "@/lib/payments";
 import { getTournamentById } from "@/db/queries";
 import { completeRegistration, RegistrationError } from "@/lib/registration";
 import { notifyUsers } from "@/lib/notify";
@@ -18,9 +18,9 @@ type PaymentRow = {
 };
 
 /**
- * Razorpay webhook receiver (production). Configure the endpoint + secret in
- * the Razorpay dashboard. Handles `payment.captured` so slots are granted
- * even if the player closes the tab before client-side verification.
+ * Payment webhook receiver (Razorpay and Cashfree). Configure the endpoint +
+ * secret in the gateway dashboard. Grants the slot even if the player closes
+ * the tab before client-side verification.
  *
  * Idempotent: skips payments already PAID/REFUNDED (the /verify route may
  * have won the race), and /verify itself skips PAID payments — so a slot is
@@ -28,18 +28,43 @@ type PaymentRow = {
  */
 export async function POST(req: NextRequest) {
   const raw = await req.text();
-  const signature = req.headers.get("x-razorpay-signature") ?? "";
-  if (!verifyWebhookSignature(raw, signature)) {
-    return NextResponse.json({ ok: false }, { status: 401 });
+
+  // ── identify the gateway and the paid order ────────────────────────────
+  let orderId: string | null = null;
+  let gatewayPaymentId = "";
+
+  const cashfreeSignature = req.headers.get("x-webhook-signature");
+  const cashfreeTimestamp = req.headers.get("x-webhook-timestamp");
+
+  if (cashfreeSignature && cashfreeTimestamp) {
+    if (!verifyCashfreeWebhookSignature(raw, cashfreeTimestamp, cashfreeSignature)) {
+      return NextResponse.json({ ok: false }, { status: 401 });
+    }
+    const event = JSON.parse(raw) as {
+      type?: string;
+      data?: { order?: { order_id?: string }; payment?: { cf_payment_id?: number | string } };
+    };
+    if (event.type !== "PAYMENT_SUCCESS_WEBHOOK") return NextResponse.json({ ok: true });
+    orderId = event.data?.order?.order_id ?? null;
+    gatewayPaymentId = String(event.data?.payment?.cf_payment_id ?? "cashfree");
+  } else {
+    const signature = req.headers.get("x-razorpay-signature") ?? "";
+    if (!verifyWebhookSignature(raw, signature)) {
+      return NextResponse.json({ ok: false }, { status: 401 });
+    }
+    const event = JSON.parse(raw) as {
+      event?: string;
+      payload?: { payment?: { entity?: { id: string; order_id: string } } };
+    };
+    if (event.event !== "payment.captured") return NextResponse.json({ ok: true });
+    const entity = event.payload?.payment?.entity;
+    orderId = entity?.order_id ?? null;
+    gatewayPaymentId = entity?.id ?? "";
   }
 
-  const event = JSON.parse(raw) as { event?: string; payload?: { payment?: { entity?: { id: string; order_id: string } } } };
-  if (event.event !== "payment.captured") return NextResponse.json({ ok: true });
+  if (!orderId || !gatewayPaymentId) return NextResponse.json({ ok: true });
 
-  const entity = event.payload?.payment?.entity;
-  const orderId = entity?.order_id;
-  if (!orderId || !entity?.id) return NextResponse.json({ ok: true });
-
+  // ── settle the slot (shared by both gateways) ──────────────────────────
   const db = getDb();
   const payment = await db
     .prepare("SELECT id, order_id, user_id, tournament_id, amount, status, meta FROM payments WHERE order_id = ?")
@@ -61,7 +86,7 @@ export async function POST(req: NextRequest) {
       // one of us moves it out of CREATED.
       const claimed = await tx
         .prepare("UPDATE payments SET status = 'PAID', gateway_payment_id = ?, paid_at = ? WHERE id = ? AND status = 'CREATED'")
-        .run(entity!.id, nowIso(), payment.id);
+        .run(gatewayPaymentId, nowIso(), payment.id);
       if (claimed.changes !== 1) return;
 
       await completeRegistration({
@@ -90,7 +115,7 @@ export async function POST(req: NextRequest) {
       console.error(`[KMR webhook] refund needed for ${payment.order_id}: ${err.message}`);
     } else {
       // Unexpected failure → leave payment CREATED so /verify (or a retry)
-      // can still settle it; Razorpay retries delivery on non-2xx anyway.
+      // can still settle it; the gateway retries delivery on non-2xx anyway.
       throw err;
     }
   }
