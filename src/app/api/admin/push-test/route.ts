@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     // Optional overrides so the admin can eyeball a realistic alert rather
     // than boilerplate. Body is read once — req.json() is single-use.
     const body = (await req.json().catch(() => null)) as
-      | { title?: unknown; body?: unknown; broadcast?: unknown }
+      | { title?: unknown; body?: unknown; broadcast?: unknown; countdown?: unknown }
       | null;
     const title =
       typeof body?.title === "string" && body.title.trim()
@@ -66,6 +66,33 @@ export async function POST(req: NextRequest) {
         return jsonError("No registered devices for your account — open the app once first.", 400);
       }
       userIds = [session.sub];
+    }
+
+    // Countdown drill: a data-only payload shaped exactly like a real T-20
+    // lobby push, so the device shows the chronometer and swaps it for the
+    // (test) credentials at the T-5 reveal. Never touches a real tournament.
+    if (body?.countdown === true) {
+      const startsAtMs = Date.now() + 15 * 60_000;
+      const revealAtMs = startsAtMs - 5 * 60_000;
+      const title2 = "TEST lobby countdown";
+      const body2 = "Test - this counts down, then reveals at the 5-minute mark.";
+      await sendPushToUsers(userIds, {
+        title: title2,
+        body: body2,
+        dataOnly: true,
+        data: {
+          kind: "lobby_countdown",
+          tournamentId: "trn_test_countdown",
+          tournamentTitle: "TEST countdown",
+          startsAtMs: String(startsAtMs),
+          revealAtMs: String(revealAtMs),
+          roomId: "TESTROOM",
+          roomPassword: "testpass",
+          title: title2,
+          body: body2,
+        },
+      });
+      return NextResponse.json({ ok: true, users: userIds.length, countdown: true });
     }
 
     await sendPushToUsers(userIds, {
