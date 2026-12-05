@@ -23,6 +23,7 @@ export default function WalletCard({
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [upiId, setUpiId] = useState("");
+  const [wdAmount, setWdAmount] = useState("");
 
   // ring shows how much of lifetime earnings remains in balance
   const pct = lifetime > 0 ? Math.min(1, balance / lifetime) : 0;
@@ -30,8 +31,13 @@ export default function WalletCard({
   const C = 2 * Math.PI * R;
 
   async function withdraw() {
-    if (balance < MIN_WITHDRAW_PAISE) {
+    const amountPaise = Math.round(parseFloat(wdAmount || "0") * 100);
+    if (amountPaise < MIN_WITHDRAW_PAISE) {
       setMsg(`Minimum withdrawal is ${formatINR(MIN_WITHDRAW_PAISE)}.`);
+      return;
+    }
+    if (amountPaise > balance) {
+      setMsg("Amount is more than your wallet balance.");
       return;
     }
     if (!/^[\w.\-]{2,}@[a-zA-Z][a-zA-Z0-9]{1,}$/.test(upiId.trim())) {
@@ -44,7 +50,7 @@ export default function WalletCard({
       const res = await fetch("/api/wallet/withdraw", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amountPaise: balance, upiId: upiId.trim() }),
+        body: JSON.stringify({ amountPaise, upiId: upiId.trim() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Withdrawal failed");
@@ -126,9 +132,25 @@ export default function WalletCard({
       {showWithdraw && (
         <div className="mt-5 space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <p className="text-[12.5px] text-zinc-400">
-            The full balance is paid out to your UPI ID and settled within 24 hours.
-            Minimum withdrawal is {formatINR(MIN_WITHDRAW_PAISE)}.
+            Paid out to your UPI ID and settled within 24 hours. Minimum{" "}
+            {formatINR(MIN_WITHDRAW_PAISE)} · available {formatINR(balance)}.
           </p>
+          <div className="flex gap-2">
+            <input
+              className="input !py-2.5 text-[13px]"
+              placeholder="Amount (₹)"
+              inputMode="decimal"
+              value={wdAmount}
+              onChange={(e) => setWdAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+            />
+            <button
+              type="button"
+              onClick={() => setWdAmount((balance / 100).toFixed(0))}
+              className="shrink-0 rounded-full border border-white/10 px-4 font-tech text-[9.5px] uppercase tracking-[0.14em] text-zinc-300"
+            >
+              Max
+            </button>
+          </div>
           <input
             className="input !py-2.5 text-[13px]"
             placeholder="Your UPI ID — name@okhdfcbank"
@@ -143,7 +165,7 @@ export default function WalletCard({
             className="btn-accent inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 font-tech text-[11px] font-bold uppercase tracking-[0.14em] disabled:opacity-60"
           >
             {busy ? <Loader2 size={13} className="animate-spin" /> : <ArrowUpRight size={13} />}
-            Withdraw {formatINR(balance)}
+            Withdraw
           </button>
         </div>
       )}
