@@ -42,7 +42,7 @@ export default async function AdminSupportPage({ searchParams }: { searchParams:
   const messages = activeThread
     ? await db
         .prepare(
-          `SELECT sm.id, sm.sender_role, sm.body, sm.created_at, u.username, u.avatar_color
+          `SELECT sm.id, sm.sender_role, sm.body, sm.created_at, u.username, u.avatar_color, u.avatar
            FROM support_messages sm
            JOIN users u ON u.id = sm.sender_id
            WHERE sm.thread_id = ?

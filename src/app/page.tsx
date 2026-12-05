@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Avatar from "@/components/site/Avatar";
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, BadgeCheck, CircleDollarSign, ShieldCheck, Timer } from "lucide-react";
 import PageShell from "@/components/site/PageShell";
@@ -200,12 +201,7 @@ export default async function HomePage() {
             {winners.map((w, i) => (
               <StaggerItem key={`${w.username}-${i}`}>
                 <div className="card card-hover flex items-center gap-4 p-5">
-                  <span
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-full font-display text-base font-bold text-void-950"
-                    style={{ background: w.avatar_color }}
-                  >
-                    {w.username.charAt(0).toUpperCase()}
-                  </span>
+                  <Avatar username={w.username} color={w.avatar_color} avatar={w.avatar} size={48} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display text-[14px] font-bold text-white">{w.username}</p>
                     <p className="truncate text-[12px] text-zinc-500">

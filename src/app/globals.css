@@ -214,7 +214,7 @@ html.no-intro .app-intro { display: none; }
   width: 260px;
   height: 260px;
   transform: translateX(-50%);
-  background: radial-gradient(circle, rgba(216, 255, 62, .16), transparent 65%);
+  background: radial-gradient(circle, rgba(108, 77, 246, .35), transparent 65%);
   opacity: 0;
   animation: intro-fade .9s ease .35s forwards;
 }
@@ -225,25 +225,6 @@ html.no-intro .app-intro { display: none; }
   opacity: 0;
   transform: scale(.86);
   animation: intro-pop .7s cubic-bezier(.22, 1, .36, 1) .05s forwards;
-}
-.intro-hex {
-  fill: none;
-  stroke: #d8ff3e;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: intro-draw .75s cubic-bezier(.65, 0, .35, 1) .15s forwards;
-}
-.intro-k {
-  fill: none;
-  stroke: #d8ff3e;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 100;
-  stroke-dashoffset: 100;
-  animation: intro-draw .5s cubic-bezier(.65, 0, .35, 1) .55s forwards;
 }
 .intro-word {
   margin-top: 22px;

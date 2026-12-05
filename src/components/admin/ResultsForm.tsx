@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Avatar from "@/components/site/Avatar";
 import { useRouter } from "next/navigation";
 import { Loader2, Trophy } from "lucide-react";
 import type { RegistrationRow } from "@/db/queries";
@@ -21,6 +22,8 @@ export default function ResultsForm({
     registrations.map((r) => ({
       userId: r.user_id,
       username: r.username ?? "",
+      avatar: r.avatar ?? null,
+      avatarColor: r.avatar_color ?? null,
       ign: r.ign,
       placement: r.placement?.toString() ?? "",
       kills: r.kills.toString(),
@@ -91,7 +94,12 @@ export default function ResultsForm({
                   />
                 </td>
                 <td className="py-3 pr-4 text-[13px] font-medium text-white">{r.ign}</td>
-                <td className="py-3 pr-4 text-[12px] text-zinc-500">{r.username}</td>
+                <td className="py-3 pr-4">
+                  <span className="flex items-center gap-2 text-[12px] text-zinc-500">
+                    <Avatar username={r.username} color={r.avatarColor} avatar={r.avatar} size={22} />
+                    {r.username}
+                  </span>
+                </td>
                 <td className="py-3 pr-4">
                   <input
                     className="input !px-3 !py-2 text-center"

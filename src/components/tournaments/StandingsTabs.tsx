@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Avatar from "@/components/site/Avatar";
 import { cn } from "@/lib/utils";
-import { formatINR, initialOf } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 
 type StandingRow = {
   user_id: string;
   username: string;
   avatar_color: string;
+  avatar: string | null;
   ign: string | null;
   team_name: string | null;
   placement: number | null;
@@ -29,6 +31,7 @@ type MatchResultRow = {
   username: string;
   ign: string | null;
   avatar_color: string;
+  avatar: string | null;
 };
 
 type MatchLite = { id: string; label: string };
@@ -83,12 +86,7 @@ export default function StandingsTabs({
                   <td className="px-7 py-3.5 font-display text-[13px] font-bold text-zinc-400">{i + 1}</td>
                   <td className="px-4 py-3.5">
                     <span className="flex items-center gap-3">
-                      <span
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-void-950"
-                        style={{ background: s.avatar_color }}
-                      >
-                        {initialOf(s.username)}
-                      </span>
+                      <Avatar username={s.username} color={s.avatar_color} avatar={s.avatar} size={32} />
                       <span>
                         <span className="block text-[13.5px] font-semibold text-white">{s.ign}</span>
                         {s.team_name && <span className="block text-[11px] text-zinc-500">{s.team_name}</span>}
@@ -135,12 +133,7 @@ export default function StandingsTabs({
                   <td className="px-7 py-3.5 font-display text-[13px] font-bold text-zinc-400">{i + 1}</td>
                   <td className="px-4 py-3.5">
                     <span className="flex items-center gap-3">
-                      <span
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-void-950"
-                        style={{ background: r.avatar_color }}
-                      >
-                        {initialOf(r.username)}
-                      </span>
+                      <Avatar username={r.username} color={r.avatar_color} avatar={r.avatar} size={32} />
                       <span className="text-[13.5px] font-semibold text-white">{r.ign ?? r.username}</span>
                     </span>
                   </td>

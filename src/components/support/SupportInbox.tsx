@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Avatar from "@/components/site/Avatar";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, CircleDot, Loader2, Plus, Send, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatDateTime, initialOf } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 
 export type SupportThreadLite = {
   id: string;
@@ -22,6 +23,7 @@ export type SupportMessageRow = {
   created_at: string;
   username: string;
   avatar_color: string;
+  avatar: string | null;
 };
 
 export default function SupportInbox({
@@ -237,12 +239,7 @@ export default function SupportInbox({
                   (viewer === "player" && m.sender_role === "PLAYER");
                 return (
                   <div key={m.id} className={cn("flex gap-3", mine && "flex-row-reverse")}>
-                    <span
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-[11px] font-bold text-void-950"
-                      style={{ background: m.avatar_color }}
-                    >
-                      {initialOf(m.username)}
-                    </span>
+                    <Avatar username={m.username} color={m.avatar_color} avatar={m.avatar} size={32} />
                     <div
                       className={cn(
                         "max-w-[75%] rounded-2xl px-4 py-3",
