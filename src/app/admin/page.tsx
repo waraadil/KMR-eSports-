@@ -6,7 +6,6 @@ import PageShell from "@/components/site/PageShell";
 import Section from "@/components/site/Section";
 import Reveal from "@/components/motion/Reveal";
 import StatusControl from "@/components/admin/StatusControl";
-import PurgeDemoButton from "@/components/admin/PurgeDemoButton";
 import DeleteTournamentButton from "@/components/admin/DeleteTournamentButton";
 import WithdrawalsPanel, { type WithdrawalRow } from "@/components/admin/WithdrawalsPanel";
 import RoleManagerPanel, { type AdminUserRow } from "@/components/admin/RoleManagerPanel";
@@ -99,7 +98,6 @@ export default async function AdminPage() {
               >
                 <Plus size={15} /> New tournament
               </Link>
-              <PurgeDemoButton />
             </div>
           </div>
         </Reveal>
