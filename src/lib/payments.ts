@@ -11,10 +11,59 @@ import crypto from "crypto";
  *   is exercised end-to-end in development.
  */
 
-export type PaymentMode = "razorpay" | "mock";
+export type PaymentMode = "razorpay" | "cashfree" | "mock";
 
 export function paymentMode(): PaymentMode {
-  return process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET ? "razorpay" : "mock";
+  if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) return "razorpay";
+  if (process.env.CASHFREE_CLIENT_ID && process.env.CASHFREE_CLIENT_SECRET) return "cashfree";
+  return "mock";
+}
+
+/** Cashfree sandbox vs production (defaults to sandbox). */
+export function cashfreeEnv(): "sandbox" | "production" {
+  return process.env.CASHFREE_ENV === "production" ? "production" : "sandbox";
+}
+
+function cashfreeBaseUrl(): string {
+  return cashfreeEnv() === "production"
+    ? "https://api.cashfree.com/pg"
+    : "https://sandbox.cashfree.com/pg";
+}
+
+function cashfreeHeaders(): Record<string, string> {
+  return {
+    "x-client-id": process.env.CASHFREE_CLIENT_ID ?? "",
+    "x-client-secret": process.env.CASHFREE_CLIENT_SECRET ?? "",
+    "x-api-version": "2025-01-01",
+    "Content-Type": "application/json",
+  };
+}
+
+/** Server-side truth: is this Cashfree order actually paid? */
+export async function getCashfreeOrder(orderId: string): Promise<{ status: string; paymentId: string }> {
+  const res = await fetch(`${cashfreeBaseUrl()}/orders/${encodeURIComponent(orderId)}`, {
+    headers: cashfreeHeaders(),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Cashfree order lookup failed (${res.status}): ${body}`);
+  }
+  const order = (await res.json()) as { order_status: string; cf_order_id: number };
+  return { status: order.order_status, paymentId: `cf_order_${order.cf_order_id}` };
+}
+
+/** Cashfree webhooks: base64(HMAC-SHA256(timestamp + rawBody, clientSecret)). */
+export function verifyCashfreeWebhookSignature(
+  rawBody: string,
+  timestamp: string,
+  signature: string,
+  secret: string | undefined = process.env.CASHFREE_CLIENT_SECRET
+): boolean {
+  if (!secret || !timestamp || !signature) return false;
+  const expected = crypto.createHmac("sha256", secret).update(timestamp + rawBody).digest("base64");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(signature, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
 export function publicRazorpayKeyId(): string | null {
@@ -34,12 +83,16 @@ export type GatewayOrder = {
   gateway: PaymentMode;
   amount: number;
   currency: string;
+  /** Cashfree checkout session (open with their JS SDK). */
+  sessionId?: string;
 };
 
 export async function createGatewayOrder(opts: {
   amountPaise: number;
   receipt: string;
   notes?: Record<string, string>;
+  customer?: { id: string; email?: string | null; phone?: string | null };
+  returnUrl?: string;
 }): Promise<GatewayOrder> {
   const mode = paymentMode();
 
@@ -49,6 +102,38 @@ export async function createGatewayOrder(opts: {
       gateway: "mock",
       amount: opts.amountPaise,
       currency: "INR",
+    };
+  }
+
+  if (mode === "cashfree") {
+    // Cashfree takes rupees (not paise) and its own order id (<= 50 chars).
+    const orderId = `kmr_${crypto.randomBytes(9).toString("hex")}`;
+    const res = await fetch(`${cashfreeBaseUrl()}/orders`, {
+      method: "POST",
+      headers: cashfreeHeaders(),
+      body: JSON.stringify({
+        order_id: orderId,
+        order_amount: opts.amountPaise / 100,
+        order_currency: "INR",
+        customer_details: {
+          customer_id: opts.customer?.id ?? "kmr_guest",
+          ...(opts.customer?.email ? { customer_email: opts.customer.email } : {}),
+          ...(opts.customer?.phone ? { customer_phone: opts.customer.phone } : {}),
+        },
+        ...(opts.returnUrl ? { order_meta: { return_url: opts.returnUrl } } : {}),
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text();
+      throw new Error(`Cashfree order creation failed (${res.status}): ${body}`);
+    }
+    const order = (await res.json()) as { order_id: string; payment_session_id: string };
+    return {
+      orderId: order.order_id,
+      gateway: "cashfree",
+      amount: opts.amountPaise,
+      currency: "INR",
+      sessionId: order.payment_session_id,
     };
   }
 

@@ -12,6 +12,9 @@ import { formatINR } from "@/lib/format";
 declare global {
   interface Window {
     Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+    Cashfree?: (opts: { mode: "sandbox" | "production" }) => {
+      checkout: (opts: { paymentSessionId: string; redirectTarget?: string }) => Promise<unknown>;
+    };
   }
 }
 
@@ -54,12 +57,24 @@ export default function RegisterPanel({
 
   const closed = status !== "UPCOMING" && status !== "LIVE";
 
-  async function finalizeVerify(orderId: string, paymentId: string, signature: string) {
+  // Cashfree redirects back with ?order_id=… after checkout: verify it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oid = params.get("order_id");
+    if (!oid) return;
+    params.delete("order_id");
+    const qs = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+    void finalizeVerify(oid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function finalizeVerify(orderId: string, paymentId?: string, signature?: string) {
     setStep("verifying");
     const res = await fetch("/api/payments/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderId, paymentId, signature }),
+      body: JSON.stringify({ orderId, ...(paymentId ? { paymentId } : {}), ...(signature ? { signature } : {}) }),
     });
     const data = await res.json();
     if (res.ok && data.ok) {
@@ -110,6 +125,20 @@ export default function RegisterPanel({
     rzp.open();
   }
 
+  async function openCashfree(order: { sessionId: string; cashfreeEnv: "sandbox" | "production" }) {
+    await new Promise<void>((resolve, reject) => {
+      if (window.Cashfree) return resolve();
+      const s = document.createElement("script");
+      s.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error("Could not load Cashfree checkout"));
+      document.body.appendChild(s);
+    });
+    const cashfree = window.Cashfree!({ mode: order.cashfreeEnv === "production" ? "production" : "sandbox" });
+    // Redirects back to the tournament page with ?order_id=…
+    await cashfree.checkout({ paymentSessionId: order.sessionId, redirectTarget: "_self" });
+  }
+
   async function submit() {
     setError("");
     if (ign.trim().length < 2) {
@@ -141,6 +170,8 @@ export default function RegisterPanel({
 
       if (order.mode === "razorpay") {
         await openRazorpay(order);
+      } else if (order.mode === "cashfree") {
+        await openCashfree(order);
       } else {
         setOrderId(order.orderId); // hand the same order to the mock gateway sheet
         setStep("gateway");

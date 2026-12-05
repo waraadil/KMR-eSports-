@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, newId, nowIso } from "@/db";
 import { getTournamentById, getRegistrationFor } from "@/db/queries";
 import { getSession } from "@/lib/auth";
-import { createGatewayOrder, paymentMode, publicRazorpayKeyId } from "@/lib/payments";
+import { cashfreeEnv, createGatewayOrder, paymentMode, publicRazorpayKeyId } from "@/lib/payments";
 import { registrationInputSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { rateLimit } from "@/lib/ratelimit";
@@ -38,10 +38,14 @@ export async function POST(req: NextRequest) {
 
     const db = getDb();
     const receipt = newId("rcpt").slice(0, 32);
+    const origin = new URL(req.url).origin;
     const order = await createGatewayOrder({
       amountPaise: tournament.entry_fee,
       receipt,
       notes: { tournamentId: tournament.id, userId: session.sub },
+      customer: { id: session.sub },
+      // Cashfree sends the player back here with ?order_id=…
+      returnUrl: `${origin}/tournaments/${tournament.slug}?order_id={order_id}`,
     });
 
     await db.prepare(
@@ -66,6 +70,8 @@ export async function POST(req: NextRequest) {
       amount: order.amount,
       currency: order.currency,
       keyId: order.gateway === "razorpay" ? publicRazorpayKeyId() : null,
+      sessionId: order.sessionId ?? null,
+      cashfreeEnv: order.gateway === "cashfree" ? cashfreeEnv() : null,
       tournament: { title: tournament.title, slug: tournament.slug },
     });
   } catch (err) {

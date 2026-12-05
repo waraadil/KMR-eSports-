@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, nowIso } from "@/db";
 import { getTournamentById } from "@/db/queries";
 import { getSession } from "@/lib/auth";
-import { verifyGatewaySignature } from "@/lib/payments";
+import { getCashfreeOrder, verifyGatewaySignature } from "@/lib/payments";
 import { completeRegistration, RegistrationError } from "@/lib/registration";
 import { handleRouteError, HttpError, jsonError } from "@/lib/api";
 import { notifyUsers } from "@/lib/notify";
@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
 
 const verifySchema = z.object({
   orderId: z.string().min(4),
-  paymentId: z.string().min(4),
-  signature: z.string().min(4),
+  // Razorpay/mock return a signed payment; Cashfree is verified server-side.
+  paymentId: z.string().min(4).optional(),
+  signature: z.string().min(4).optional(),
 });
 
 type PaymentRow = {
@@ -62,15 +63,27 @@ export async function POST(req: NextRequest) {
       return jsonError("Payments are not configured — real checkout is required.", 503);
     }
 
-    const valid = verifyGatewaySignature({
-      gateway: payment.gateway,
-      orderId: body.orderId,
-      paymentId: body.paymentId,
-      signature: body.signature,
-    });
-    if (!valid) {
-      await db.prepare("UPDATE payments SET status = 'FAILED' WHERE id = ?").run(payment.id);
-      return jsonError("Payment verification failed — signature mismatch.", 400);
+    let gatewayPaymentId = body.paymentId ?? "";
+    let gatewaySignature = body.signature ?? "";
+    if (payment.gateway === "cashfree") {
+      // No client signature: ask Cashfree whether the order is actually paid.
+      const order = await getCashfreeOrder(body.orderId);
+      if (order.status !== "PAID") {
+        return jsonError("Payment not completed yet.", 409);
+      }
+      gatewayPaymentId = order.paymentId;
+      gatewaySignature = "cashfree-verified";
+    } else {
+      const valid = verifyGatewaySignature({
+        gateway: payment.gateway,
+        orderId: body.orderId,
+        paymentId: body.paymentId ?? "",
+        signature: body.signature ?? "",
+      });
+      if (!valid) {
+        await db.prepare("UPDATE payments SET status = 'FAILED' WHERE id = ?").run(payment.id);
+        return jsonError("Payment verification failed — signature mismatch.", 400);
+      }
     }
 
     const tournament = await getTournamentById(payment.tournament_id);
@@ -86,7 +99,7 @@ export async function POST(req: NextRequest) {
         .prepare(
           "UPDATE payments SET status = 'PAID', gateway_payment_id = ?, signature = ?, paid_at = ? WHERE id = ? AND status = 'CREATED'"
         )
-        .run(body.paymentId, body.signature, nowIso(), payment.id);
+        .run(gatewayPaymentId, gatewaySignature, nowIso(), payment.id);
     const slotExists = async (h: typeof db = db) =>
       Boolean(
         await h
