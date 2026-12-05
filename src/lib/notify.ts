@@ -7,6 +7,8 @@ export type NotifyPushOptions = {
   data?: Record<string, string>;
   /** Deliver data-only so the device renders the notification itself. */
   dataOnly?: boolean;
+  /** Tray tag: later pushes with the same tag replace the notification. */
+  tag?: string;
 };
 
 /** In-app notification to one or many users — plus a best-effort mobile push. */
@@ -34,6 +36,7 @@ export async function notifyUsers(
     body,
     data: { kind, ...push?.data },
     ...(push?.dataOnly ? { dataOnly: true } : {}),
+    ...(push?.tag ? { tag: push.tag } : {}),
   });
 }
 
