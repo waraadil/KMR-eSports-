@@ -7,8 +7,8 @@ import { pushEnabled, sendPushToUsers } from "@/lib/push";
 export const dynamic = "force-dynamic";
 
 /**
- * ADMIN: fire a test push at your own registered devices — the end-to-end
- * check after configuring FCM (phone should buzz within a second or two).
+ * ADMIN: fire a test push at your own registered devices, or (broadcast)
+ * at every player with a registered device.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -17,18 +17,12 @@ export async function POST(req: NextRequest) {
     if (!pushEnabled()) {
       return jsonError("Push is not configured yet (FCM_SERVICE_ACCOUNT is not set).", 400);
     }
-    const db = getDb();
-    const row = await db
-      .prepare("SELECT COUNT(*) AS n FROM device_tokens WHERE user_id = ?")
-      .get<{ n: number }>(session.sub);
-    const devices = Number(row?.n ?? 0);
-    if (devices === 0) {
-      return jsonError("No registered devices for your account — open the app once first.", 400);
-    }
 
     // Optional overrides so the admin can eyeball a realistic alert rather
     // than boilerplate. Body is read once — req.json() is single-use.
-    const body = (await req.json().catch(() => null)) as { title?: unknown; body?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as
+      | { title?: unknown; body?: unknown; broadcast?: unknown }
+      | null;
     const title =
       typeof body?.title === "string" && body.title.trim()
         ? body.title.trim().slice(0, 80)
@@ -38,12 +32,30 @@ export async function POST(req: NextRequest) {
         ? body.body.trim().slice(0, 300)
         : "Push notifications are live 🎉";
 
-    await sendPushToUsers([session.sub], {
+    const db = getDb();
+    let userIds: string[];
+    if (body?.broadcast === true) {
+      const rows = await db
+        .prepare("SELECT DISTINCT user_id FROM device_tokens")
+        .all<{ user_id: string }>();
+      userIds = rows.map((r) => r.user_id);
+      if (userIds.length === 0) return jsonError("No registered devices yet.", 400);
+    } else {
+      const row = await db
+        .prepare("SELECT COUNT(*) AS n FROM device_tokens WHERE user_id = ?")
+        .get<{ n: number }>(session.sub);
+      if (Number(row?.n ?? 0) === 0) {
+        return jsonError("No registered devices for your account — open the app once first.", 400);
+      }
+      userIds = [session.sub];
+    }
+
+    await sendPushToUsers(userIds, {
       title,
       body: message,
       data: { kind: "test" },
     });
-    return NextResponse.json({ ok: true, devices });
+    return NextResponse.json({ ok: true, users: userIds.length });
   } catch (err) {
     return handleRouteError(err);
   }
