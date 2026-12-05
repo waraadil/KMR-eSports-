@@ -124,7 +124,38 @@ export default async function AdminPage() {
                 <Swords size={17} className="text-accent" /> All tournaments
               </h2>
             </div>
-            <div className="overflow-x-auto">
+            {/* mobile: stacked cards (the 7-column table squeezed phone widths) */}
+            <div className="divide-y divide-white/[0.04] md:hidden">
+              {tournaments.map((t) => (
+                <div key={t.id} className="p-5">
+                  <Link
+                    href={`/admin/tournaments/${t.id}`}
+                    className="block truncate text-[14px] font-semibold text-white hover:text-accent"
+                  >
+                    {t.title}
+                  </Link>
+                  <p className="mt-1 font-tech text-[10px] uppercase tracking-[0.14em] text-zinc-500">
+                    {t.game_name} · {formatDateTime(t.starts_at)}
+                  </p>
+                  <p className="mt-1 text-[12px] text-zinc-400">
+                    {t.filled_slots}/{t.max_slots} slots · {formatINR(t.prize_pool)} prize ·{" "}
+                    {t.entry_fee === 0 ? "Free" : formatINR(t.entry_fee)} entry
+                  </p>
+                  <Link
+                    href={`/admin/tournaments/${t.id}#room`}
+                    className="mt-1 block font-tech text-[9.5px] uppercase tracking-[0.14em] text-zinc-500 hover:text-accent"
+                  >
+                    Room ID / pass →
+                  </Link>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <StatusControl tournamentId={t.id} current={t.status} />
+                    <DeleteTournamentButton tournamentId={t.id} title={t.title} compact />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[860px] text-left">
                 <thead>
                   <tr className="border-b border-white/[0.06] font-tech text-[10px] uppercase tracking-[0.18em] text-zinc-500">

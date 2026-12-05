@@ -17,6 +17,19 @@ const patchSchema = z.object({
   featured: z.boolean().optional(),
   /** Publish the lobby: notify every confirmed registrant that room details are live. */
   notifyRoom: z.boolean().optional(),
+  // Full details edit (same constraints as creation).
+  title: z.string().min(4).max(80).optional(),
+  gameId: z.string().min(1).optional(),
+  description: z.string().min(10).max(2000).optional(),
+  format: z.string().min(1).max(24).optional(),
+  mode: z.string().max(24).optional(),
+  map: z.string().max(60).optional(),
+  platform: z.enum(["Mobile", "PC", "Console"]).optional(),
+  entryFeePaise: z.number().int().min(0).max(10_000_000).optional(),
+  prizePoolPaise: z.number().int().min(0).max(1_000_000_000).optional(),
+  maxSlots: z.number().int().min(2).max(512).optional(),
+  startsAt: z.string().min(4).optional(),
+  rules: z.array(z.string().max(300)).max(12).optional(),
 });
 
 /** Admin/organizer: update lifecycle status, room credentials, stream link. */
@@ -50,7 +63,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     // publishable inside the final 20 minutes — earlier they'd sit in the
     // tray long enough to be scouted. Gate on an actual credential *change*
     // so stream-only edits, no-op saves and clearing the room still work.
-    const startsAtMs = Date.parse(tournament.starts_at);
+    // A start-time edit in this request is evaluated at its NEW time.
+    const nextStartsAt = body.startsAt ? new Date(body.startsAt).toISOString() : tournament.starts_at;
+    const startsAtMs = Date.parse(nextStartsAt);
     const phase = Number.isFinite(startsAtMs) ? lobbyPhase(startsAtMs) : "reveal";
     if (phase === "too_early") {
       const changedRoomId =
@@ -94,6 +109,68 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     if (body.featured !== undefined) {
       sets.push("featured = ?");
       vals.push(body.featured ? 1 : 0);
+    }
+    if (body.title !== undefined) {
+      sets.push("title = ?");
+      vals.push(body.title);
+    }
+    if (body.description !== undefined) {
+      sets.push("description = ?");
+      vals.push(body.description);
+    }
+    if (body.gameId !== undefined) {
+      const game = await db.prepare("SELECT id FROM games WHERE id = ?").get(body.gameId);
+      if (!game) return jsonError("Unknown game.", 404);
+      sets.push("game_id = ?");
+      vals.push(body.gameId);
+    }
+    if (body.format !== undefined) {
+      sets.push("format = ?");
+      vals.push(body.format);
+    }
+    if (body.mode !== undefined) {
+      sets.push("mode = ?");
+      vals.push(body.mode);
+    }
+    if (body.map !== undefined) {
+      sets.push("map = ?");
+      vals.push(body.map);
+    }
+    if (body.platform !== undefined) {
+      sets.push("platform = ?");
+      vals.push(body.platform);
+    }
+    if (body.rules !== undefined) {
+      sets.push("rules = ?");
+      vals.push(JSON.stringify(body.rules));
+    }
+    if (body.startsAt !== undefined) {
+      sets.push("starts_at = ?");
+      vals.push(nextStartsAt);
+    }
+    if (body.entryFeePaise !== undefined) {
+      sets.push("entry_fee = ?");
+      vals.push(body.entryFeePaise);
+    }
+    if (body.prizePoolPaise !== undefined) {
+      // Keep the payout slices in sync with the pool (default 50/30/20).
+      const breakdown = [
+        { place: "1st", amount: Math.round(body.prizePoolPaise * 0.5) },
+        { place: "2nd", amount: Math.round(body.prizePoolPaise * 0.3) },
+        { place: "3rd", amount: Math.round(body.prizePoolPaise * 0.2) },
+      ];
+      sets.push("prize_pool = ?", "prize_breakdown = ?");
+      vals.push(body.prizePoolPaise, JSON.stringify(breakdown));
+    }
+    if (body.maxSlots !== undefined) {
+      const filled = await db
+        .prepare("SELECT COUNT(*) c FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
+        .get<{ c: number }>(params.id);
+      if ((filled?.c ?? 0) > body.maxSlots) {
+        return jsonError(`Max slots can't be below the ${filled?.c} confirmed registrations.`, 409);
+      }
+      sets.push("max_slots = ?");
+      vals.push(body.maxSlots);
     }
     if (!sets.length && !body.notifyRoom) return jsonError("Nothing to update.", 400);
 
