@@ -498,6 +498,12 @@ describe("wallet entry fees", () => {
     expect(tournamentId).toBeTruthy();
   });
 
+  it("announces the new tournament to players", async () => {
+    const dash = await call("GET", "/dashboard", { cookie: playerCookie });
+    expect(dash.status).toBe(200);
+    expect(await dash.text()).toContain("New tournament:");
+  });
+
   it("refuses a paid entry with an empty wallet", async () => {
     const res = await call("POST", "/api/payments/order", {
       cookie: playerCookie,

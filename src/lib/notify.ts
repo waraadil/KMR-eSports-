@@ -37,10 +37,11 @@ export async function notifyUsers(
   });
 }
 
-/** In-app notification to every admin/organizer (support pings, reset requests…). */
+/** In-app notification to the admins (support pings, deposit/withdrawal queue…). */
 export async function notifyAdmins(db: DbLike, title: string, body: string, kind: string): Promise<void> {
+  // Organizers deliberately don't get admin pings - they see the queues in /admin.
   const admins = await db
-    .prepare("SELECT id FROM users WHERE role IN ('ADMIN','ORGANIZER')")
+    .prepare("SELECT id FROM users WHERE role = 'ADMIN'")
     .all<{ id: string }>();
   await notifyUsers(db, admins.map((a) => a.id), title, body, kind);
 }
