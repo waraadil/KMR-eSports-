@@ -56,7 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-void-950 font-sans text-zinc-200 antialiased">
         <div className="bg-noise" aria-hidden />
         <AppIntro />
-        <Navbar user={user ? { username: user.username, role: user.role, avatar_color: user.avatar_color } : null} />
+        <Navbar user={user ? { username: user.username, role: user.role, avatar_color: user.avatar_color, avatar: user.avatar } : null} />
         {children}
         <Footer />
         <ServiceWorker />

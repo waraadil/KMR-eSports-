@@ -18,7 +18,7 @@ import Logo from "./Logo";
 import { cn } from "@/lib/utils";
 import { initialOf } from "@/lib/format";
 
-type NavUser = { username: string; role: string; avatar_color: string } | null;
+type NavUser = { username: string; role: string; avatar_color: string; avatar?: string | null } | null;
 
 type NavLink = { href: string; label: string; icon: LucideIcon };
 const LINKS: NavLink[] = [
@@ -108,20 +108,24 @@ export default function Navbar({ user }: { user: NavUser }) {
                     <ShieldHalf size={13} /> Admin
                   </Link>
                 )}
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-2.5 rounded-full border border-white/[0.12] bg-white/[0.06] py-1 pl-1 pr-3.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1)] transition-all duration-300 hover:border-white/25 hover:bg-white/[0.1]"
-                >
-                  <span
-                    className="grid h-7 w-7 place-items-center rounded-full font-display text-[11px] font-bold text-void-950"
+                <div className="flex items-center gap-2.5 rounded-full border border-white/[0.12] bg-white/[0.06] py-1 pl-1 pr-3.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.1)] transition-all duration-300 hover:border-white/25 hover:bg-white/[0.1]">
+                  <Link
+                    href="/profile"
+                    aria-label="Your profile"
+                    className="grid h-7 w-7 place-items-center overflow-hidden rounded-full font-display text-[11px] font-bold text-void-950"
                     style={{ background: user.avatar_color }}
                   >
-                    {initialOf(user.username)}
-                  </span>
-                  <span className="max-w-[9rem] truncate font-tech text-[12px] font-semibold uppercase tracking-wider text-zinc-100">
+                    {user.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={user.avatar} alt={user.username} className="h-full w-full object-cover" />
+                    ) : (
+                      initialOf(user.username)
+                    )}
+                  </Link>
+                  <Link href="/dashboard" className="max-w-[9rem] truncate font-tech text-[12px] font-semibold uppercase tracking-wider text-zinc-100">
                     {user.username}
-                  </span>
-                </Link>
+                  </Link>
+                </div>
                 <form action="/api/auth/logout" method="post">
                   <button
                     type="submit"
@@ -153,12 +157,19 @@ export default function Navbar({ user }: { user: NavUser }) {
           {/* mobile: avatar + menu trigger */}
           <div className="flex items-center gap-2 md:hidden">
             {user && (
-              <span
-                className="grid h-8 w-8 place-items-center rounded-full font-display text-[11px] font-bold text-void-950"
+              <Link
+                href="/profile"
+                aria-label="Your profile"
+                className="grid h-8 w-8 place-items-center overflow-hidden rounded-full font-display text-[11px] font-bold text-void-950"
                 style={{ background: user.avatar_color }}
               >
-                {initialOf(user.username)}
-              </span>
+                {user.avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.avatar} alt={user.username} className="h-full w-full object-cover" />
+                ) : (
+                  initialOf(user.username)
+                )}
+              </Link>
             )}
             <motion.button
               whileTap={{ scale: 0.92 }}
@@ -291,12 +302,14 @@ export default function Navbar({ user }: { user: NavUser }) {
             <div className="mt-2 border-t border-white/[0.08] pt-2.5">
               {user ? (
                 <div className="flex items-center gap-3 px-2 py-1.5">
-                  <span
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold text-void-950"
-                    style={{ background: user.avatar_color }}
-                  >
-                    {initialOf(user.username)}
-                  </span>
+                  <Link href="/profile" aria-label="Your profile" className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full font-display text-[12px] font-bold text-void-950" style={{ background: user.avatar_color }}>
+                    {user.avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={user.avatar} alt={user.username} className="h-full w-full object-cover" />
+                    ) : (
+                      initialOf(user.username)
+                    )}
+                  </Link>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-tech text-[13px] font-bold uppercase tracking-wider text-white">
                       {user.username}
