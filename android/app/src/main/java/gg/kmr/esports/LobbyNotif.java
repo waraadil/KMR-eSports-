@@ -69,11 +69,20 @@ public final class LobbyNotif {
         String roomPassword = str(data, "roomPassword", "");
         String tournamentTitle = str(data, "tournamentTitle", "");
 
+        // The device clock may be wrong (it was ~6.5h off on a real phone):
+        // the chronometer and the T-5 alarm are wall-clock based, so shift
+        // both instants by the difference between the server clock and ours.
+        long serverNowMs = num(data.get("serverNowMs"));
+        long skew = serverNowMs > 0 ? System.currentTimeMillis() - serverNowMs : 0;
+        if (skew != 0) Log.i(TAG, "clock skew " + skew + "ms, compensating");
+        long whenStart = startsAtMs + skew;
+        long whenReveal = revealAtMs + skew;
+
         // Persisted so the reveal can still happen if the alarm never fires
         // (exact alarms denied, reboot, process death).
-        savePending(ctx, tournamentId, revealAtMs, roomId, roomPassword, tournamentTitle);
-        showCountdown(ctx, tournamentId, startsAtMs, title, body);
-        armRevealAlarm(ctx, tournamentId, revealAtMs, roomId, roomPassword, tournamentTitle);
+        savePending(ctx, tournamentId, whenReveal, roomId, roomPassword, tournamentTitle);
+        showCountdown(ctx, tournamentId, whenStart, title, body);
+        armRevealAlarm(ctx, tournamentId, whenReveal, roomId, roomPassword, tournamentTitle);
     }
 
     /** Chronometer counting down to the tournament start, armed from T-20. */

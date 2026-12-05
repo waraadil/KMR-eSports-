@@ -46,6 +46,8 @@ export async function pushLobbyCountdown(db: DbLike, t: LobbyTournament): Promis
     tournamentTitle: t.title,
     startsAtMs: String(startsAtMs),
     revealAtMs: String(lobbyRevealAtMs(startsAtMs)),
+    // The phone clock may be off; the device computes skew from this.
+    serverNowMs: String(Date.now()),
     roomId: t.room_id ?? "",
     roomPassword: t.room_password ?? "",
     title,

@@ -14,6 +14,13 @@ export type AppRelease = {
 /** Newest first. */
 export const APP_RELEASES: AppRelease[] = [
   {
+    version: "2.0.5",
+    changes: [
+      "Lobby countdown and T-5 reveal now compensate for a wrong device clock.",
+      "Countdown notification shows the start time with maximum priority.",
+    ],
+  },
+  {
     version: "2.0.4",
     changes: [
       "Lobby countdown notification improved: start time shown, max priority, still swaps to the room ID and password at T-5.",
@@ -48,7 +55,7 @@ export const APP_RELEASES: AppRelease[] = [
 ];
 
 export const APK_DOWNLOAD_URL =
-  "https://github.com/waraadil/KMR-eSports-/releases/download/v2.0.4/KMR-eSports-2.0.4.apk";
+  "https://github.com/waraadil/KMR-eSports-/releases/download/v2.0.5/KMR-eSports-2.0.5.apk";
 export const RELEASES_URL = "https://github.com/waraadil/KMR-eSports-/releases";
 
 /** Numeric semver compare; handles "1.0", "2.0.1" and junk segments. */
