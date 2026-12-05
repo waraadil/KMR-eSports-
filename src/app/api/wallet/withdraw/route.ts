@@ -5,12 +5,13 @@ import { handleRouteError, jsonError } from "@/lib/api";
 import { notifyUsers } from "@/lib/notify";
 import { formatINR } from "@/lib/format";
 import { rateLimit } from "@/lib/ratelimit";
+import { MIN_WITHDRAW_PAISE } from "@/lib/wallet";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  amountPaise: z.number().int().min(100, "Minimum withdrawal is ₹1"),
+  amountPaise: z.number().int().min(MIN_WITHDRAW_PAISE, "Minimum withdrawal is ₹67"),
   upiId: z
     .string()
     .trim()
