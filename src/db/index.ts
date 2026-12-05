@@ -165,6 +165,9 @@ function init(): Promise<Client> {
     await client.executeMultiple(DDL);
     // Additive migration: existing DBs predate users.avatar; ignore if already present.
     try { await client.execute("ALTER TABLE users ADD COLUMN avatar TEXT"); } catch { /* already exists */ }
+    // One UTR can fund at most one deposit claim. Guarded: if legacy duplicate
+    // rows exist the index can't be built, and the API check still applies.
+    try { await client.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_dep_utr ON deposits(utr)"); } catch { /* duplicates */ }
     await maybeAutoSeed(client);
     return client;
   })();

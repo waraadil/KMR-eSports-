@@ -121,8 +121,8 @@ export default function WalletCard({
         </span>
       </div>
 
-      <div className="mt-5 flex items-center gap-6">
-        <div className="relative grid h-[120px] w-[120px] shrink-0 place-items-center">
+      <div className="mt-5 flex flex-wrap items-center gap-4 sm:gap-6">
+        <div className="relative grid h-[96px] w-[96px] shrink-0 place-items-center sm:h-[120px] sm:w-[120px]">
           <svg viewBox="0 0 120 120" className="absolute inset-0 -rotate-90">
             <circle cx="60" cy="60" r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="9" />
             <motion.circle
@@ -141,14 +141,14 @@ export default function WalletCard({
           </svg>
           <IndianRupee size={22} className="text-accent" />
         </div>
-        <div className="min-w-0">
-          <p className="font-display text-[26px] font-bold leading-tight text-white">
+        <div className="min-w-0 flex-1 basis-[180px]">
+          <p className="break-words font-display text-[22px] font-bold leading-tight text-white tabular-nums sm:text-[26px]">
             {formatINR(balance, { decimals: true })}
           </p>
           <p className="mt-1 text-[12px] text-zinc-500">
             Lifetime winnings <span className="font-semibold text-zinc-300">{formatINR(lifetime)}</span>
           </p>
-          <div className="mt-4 flex gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             <button
               onClick={() => { setTab(tab === "add" ? null : "add"); setMsg(""); }}
               className="btn-accent inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 font-tech text-[10px] font-bold uppercase tracking-[0.14em]"
@@ -169,8 +169,8 @@ export default function WalletCard({
         <div className="mt-5 space-y-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4">
           <p className="font-tech text-[10px] uppercase tracking-[0.18em] text-zinc-500">1 · Pay by UPI</p>
           {depositUpi ? (
-            <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-black/30 px-3 py-2 font-tech text-[13px] text-accent">{depositUpi}</code>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 basis-full truncate rounded-lg bg-black/30 px-3 py-2 font-tech text-[13px] text-accent sm:basis-0">{depositUpi}</code>
               <button
                 onClick={copyUpi}
                 className="shrink-0 rounded-full border border-white/10 px-3 py-1.5 font-tech text-[9.5px] uppercase tracking-[0.14em] text-zinc-300"
@@ -249,17 +249,17 @@ export default function WalletCard({
           <ul className="mt-2 space-y-1.5">
             {deposits.map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-2 text-[12px]">
-                <span className="text-zinc-400">
+                <span className="min-w-0 truncate text-zinc-400">
                   {formatINR(d.amount)} · {d.utr}
                 </span>
                 <span
-                  className={
+                  className={`shrink-0 ${
                     d.status === "APPROVED"
                       ? "font-tech text-[9px] uppercase tracking-[0.14em] text-emerald-300"
                       : d.status === "REJECTED"
                         ? "font-tech text-[9px] uppercase tracking-[0.14em] text-red-400"
                         : "font-tech text-[9px] uppercase tracking-[0.14em] text-amber-300"
-                  }
+                  }`}
                 >
                   {d.status}
                 </span>
