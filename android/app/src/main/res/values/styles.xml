@@ -18,7 +18,7 @@
     <!-- Cold-start theme: brand-dark splash. windowSplashScreen* is read by
          the system splash on API 31+ and by the core-splashscreen compat
          drawable (the inherited android:windowBackground) on API 26-30, so
-         every Android version gets the same #07070C + hexagon-K surface.
+         every Android version gets the same violet field + white K surface.
          postSplashScreenTheme switches to AppCompat when installSplashScreen()
          runs (required: the activity is AppCompatActivity); MainActivity holds
          the splash until the remote page has loaded. -->
