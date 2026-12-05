@@ -6,6 +6,24 @@ import { pushEnabled, sendPushToUsers } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
+/** ADMIN: which accounts actually have devices registered (diagnostic). */
+export async function GET() {
+  try {
+    const session = await getSession();
+    if (!session || session.role !== "ADMIN") return jsonError("Admin access required.", 403);
+    const rows = await getDb()
+      .prepare(
+        `SELECT u.username, u.role, COUNT(d.token) AS devices
+         FROM users u JOIN device_tokens d ON d.user_id = u.id
+         GROUP BY u.id ORDER BY u.username`
+      )
+      .all<{ username: string; role: string; devices: number }>();
+    return NextResponse.json({ ok: true, pushEnabled: pushEnabled(), users: rows });
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
 /**
  * ADMIN: fire a test push at your own registered devices, or (broadcast)
  * at every player with a registered device.
