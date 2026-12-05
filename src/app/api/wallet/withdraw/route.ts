@@ -10,7 +10,7 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 const schema = z.object({
-  amountPaise: z.number().int().min(10000, "Minimum withdrawal is ₹100"),
+  amountPaise: z.number().int().min(100, "Minimum withdrawal is ₹1"),
   upiId: z
     .string()
     .trim()

@@ -12,6 +12,7 @@ import WalletCard from "@/components/dashboard/WalletCard";
 import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
 import { requireUser } from "@/lib/auth";
 import { getDashboardData } from "@/db/queries";
+import { getDb } from "@/db";
 import { formatDateTime, formatINR } from "@/lib/format";
 import { tierForPoints } from "@/lib/points";
 import { cn } from "@/lib/utils";
@@ -256,7 +257,17 @@ export default async function DashboardPage() {
           {/* ---------------- right column ---------------- */}
           <div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
             <Reveal delay={0.05}>
-              <WalletCard balance={user.wallet_balance} lifetime={data.totals.earnings} />
+              <WalletCard
+                balance={user.wallet_balance}
+                lifetime={data.totals.earnings}
+                deposits={(
+                  await getDb()
+                    .prepare(
+                      "SELECT id, amount, utr, status, created_at FROM deposits WHERE user_id = ? ORDER BY created_at DESC LIMIT 5"
+                    )
+                    .all<{ id: string; amount: number; utr: string; status: string; created_at: string }>(user.id)
+                ).map((d) => ({ ...d }))}
+              />
             </Reveal>
 
             {upcoming.length > 0 && (

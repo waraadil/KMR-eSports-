@@ -8,6 +8,7 @@ import Reveal from "@/components/motion/Reveal";
 import StatusControl from "@/components/admin/StatusControl";
 import DeleteTournamentButton from "@/components/admin/DeleteTournamentButton";
 import WithdrawalsPanel, { type WithdrawalRow } from "@/components/admin/WithdrawalsPanel";
+import DepositsPanel, { type DepositRow } from "@/components/admin/DepositsPanel";
 import RoleManagerPanel, { type AdminUserRow } from "@/components/admin/RoleManagerPanel";
 import { getDb } from "@/db";
 import { requireAdmin } from "@/lib/auth";
@@ -39,6 +40,18 @@ export default async function AdminPage() {
         .all<WithdrawalRow>()
     : [];
   const pendingWithdrawals = withdrawals.filter((w) => w.status === "PENDING");
+  const deposits = isAdmin
+    ? await getDb()
+        .prepare(
+          `SELECT d.id, d.amount, d.utr, d.status, d.created_at,
+                  u.username, u.email, u.avatar_color, u.avatar
+           FROM deposits d JOIN users u ON u.id = d.user_id
+           ORDER BY CASE d.status WHEN 'PENDING' THEN 0 ELSE 1 END, d.created_at DESC
+           LIMIT 100`
+        )
+        .all<DepositRow>()
+    : [];
+  const pendingDeposits = deposits.filter((d) => d.status === "PENDING");
   const supportCounts = await getDb()
     .prepare(
       `SELECT
@@ -206,6 +219,27 @@ export default async function AdminPage() {
             </div>
           </div>
         </Reveal>
+
+        {/* UPI deposit verification queue — ADMIN only */}
+        {isAdmin && (
+          <Reveal delay={0.15}>
+            <div className="card mt-6 p-7 md:p-8">
+              <h2 className="flex items-center gap-2.5 font-display text-lg font-bold text-white">
+                <Wallet size={17} className="text-accent" /> Deposit requests
+                {pendingDeposits.length > 0 && (
+                  <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-tech text-[10px] font-bold uppercase tracking-wider text-accent">
+                    {pendingDeposits.length} pending
+                  </span>
+                )}
+              </h2>
+              <p className="mt-2 text-[12.5px] text-zinc-500">
+                Check the player&apos;s UPI payment in your bank/UPI app against the UTR, then credit the
+                wallet. Crediting is atomic — a double tap can&apos;t pay twice.
+              </p>
+              <DepositsPanel deposits={deposits} />
+            </div>
+          </Reveal>
+        )}
 
         {/* withdrawal settlement queue — ADMIN only (API is ADMIN-only too) */}
         {isAdmin && (

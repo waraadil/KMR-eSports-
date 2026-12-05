@@ -11,12 +11,13 @@ import crypto from "crypto";
  *   is exercised end-to-end in development.
  */
 
-export type PaymentMode = "razorpay" | "cashfree" | "mock";
+export type PaymentMode = "razorpay" | "cashfree" | "wallet" | "mock";
 
 export function paymentMode(): PaymentMode {
   if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) return "razorpay";
   if (process.env.CASHFREE_CLIENT_ID && process.env.CASHFREE_CLIENT_SECRET) return "cashfree";
-  return "mock";
+  // No gateway: the wallet is the default (topped up by UPI deposits).
+  return "wallet";
 }
 
 /** Cashfree sandbox vs production (defaults to sandbox). */
@@ -95,6 +96,17 @@ export async function createGatewayOrder(opts: {
   returnUrl?: string;
 }): Promise<GatewayOrder> {
   const mode = paymentMode();
+
+  if (mode === "wallet") {
+    // No gateway configured: the order is settled from the KMR wallet balance
+    // (topped up by admin-approved UPI deposits) in /api/payments/order.
+    return {
+      orderId: `order_wallet_${crypto.randomBytes(10).toString("hex")}`,
+      gateway: "wallet",
+      amount: opts.amountPaise,
+      currency: "INR",
+    };
+  }
 
   if (mode === "mock") {
     return {
