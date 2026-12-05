@@ -157,6 +157,13 @@ function init(): Promise<Client> {
     const client = createClient({
       url: DB_URL,
       authToken: DB_AUTH_TOKEN,
+      // Next.js patches global fetch and caches it by default (Data Cache).
+      // The libSQL HTTP client goes through fetch, so a query answered once
+      // could be replayed for days with stale rows (this caused phantom
+      // tournaments / empty lists on RSC navigation renders). Force every
+      // database request past the cache.
+      fetch: ((input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(input, { ...init, cache: "no-store" })) as typeof fetch,
     });
     await client.executeMultiple(DDL);
     // Additive migration: existing DBs predate users.avatar; ignore if already present.
