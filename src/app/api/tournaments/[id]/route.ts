@@ -5,6 +5,7 @@ import { handleRouteError, jsonError } from "@/lib/api";
 import { notifyUsers } from "@/lib/notify";
 import { lobbyPhase, lobbyRevealAtMs, LOBBY_PUBLISH_WINDOW_MS } from "@/lib/lobby";
 import { timeUntil } from "@/lib/format";
+import { refundWalletEntries } from "@/lib/refunds";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -178,6 +179,9 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       if (sets.length) {
         await tx.prepare(`UPDATE tournaments SET ${sets.join(", ")} WHERE id = ?`).run(...vals, params.id);
       }
+      if (body.status === "CANCELLED" && tournament.status !== "CANCELLED") {
+        await refundWalletEntries(tx, params.id, tournament.title, "tournament cancelled");
+      }
       if (body.notifyRoom) {
         const regs = await tx
           .prepare("SELECT user_id FROM registrations WHERE tournament_id = ? AND status = 'CONFIRMED'")
@@ -237,21 +241,25 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
     }
     const db = getDb();
     const t = await db
-      .prepare("SELECT id, status FROM tournaments WHERE id = ?")
-      .get<{ id: string; status: string }>(params.id);
+      .prepare("SELECT id, status, title FROM tournaments WHERE id = ?")
+      .get<{ id: string; status: string; title: string }>(params.id);
     if (!t) return jsonError("Tournament not found.", 404);
     // ...and refused once money moved or results are published (no audit loss / prize clawback).
     if (t.status === "COMPLETED") {
       return jsonError("Cannot delete a completed tournament.", 409);
     }
+    // Wallet entries are refundable, so only real gateway money blocks a delete.
     const money = await db
-      .prepare("SELECT COUNT(*) c FROM payments WHERE tournament_id = ?")
+      .prepare("SELECT COUNT(*) c FROM payments WHERE tournament_id = ? AND gateway != 'wallet'")
       .get<{ c: number }>(params.id);
     if ((money?.c ?? 0) > 0) {
       return jsonError("Cannot delete a tournament that has payment records.", 409);
     }
 
     await db.transaction(async (tx) => {
+      // Give wallet-paid entry fees back before the rows disappear.
+      await refundWalletEntries(tx, params.id, t.title, "tournament deleted");
+      await tx.prepare("DELETE FROM payments WHERE tournament_id = ? AND gateway = 'wallet'").run(params.id);
       // per-map scores hang off matches, not the tournament — remove first
       await tx
         .prepare(

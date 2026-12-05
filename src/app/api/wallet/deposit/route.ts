@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
     const utr = body.utr.toUpperCase();
     const remark = body.remark ?? "";
     const db = getDb();
+    const depositId = newId("dep");
 
     try {
       await db.transaction(async (tx) => {
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
             `INSERT INTO deposits (id, user_id, amount, utr, remark, status, created_at)
              VALUES (?, ?, ?, ?, ?, 'PENDING', ?)`
           )
-          .run(newId("dep"), session.sub, amountPaise, utr, remark, nowIso());
+          .run(depositId, session.sub, amountPaise, utr, remark, nowIso());
         await notifyUsers(
           tx,
           [session.sub],
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
       throw err;
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, depositId });
   } catch (err) {
     return handleRouteError(err);
   }

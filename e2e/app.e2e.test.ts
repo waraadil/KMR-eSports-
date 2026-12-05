@@ -460,3 +460,102 @@ describe("profile (PATCH /api/auth/me)", () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe("wallet entry fees", () => {
+  const ip = "203.0.113.40";
+  let playerCookie = "";
+  let adminCookie = "";
+  let tournamentId = "";
+
+  beforeAll(async () => {
+    playerCookie = await register(ip);
+    const res = await login(ip, ADMIN_EMAIL, ADMIN_PASSWORD);
+    expect(res.status).toBe(200);
+    adminCookie = sessionCookie(res) ?? "";
+
+    const create = await call("POST", "/api/tournaments", {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: {
+        title: `Wallet Cup ${Date.now()}`,
+        gameId: "game_bgmi",
+        description: "wallet entry fee flow test",
+        format: "Solo",
+        mode: "Solo",
+        map: "",
+        platform: "Mobile",
+        entryFeePaise: 7000,
+        prizePoolPaise: 10000,
+        maxSlots: 8,
+        startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        rules: [],
+        featured: false,
+      },
+    });
+    expect(create.status).toBe(200);
+    tournamentId = ((await create.json()) as { id: string }).id;
+    expect(tournamentId).toBeTruthy();
+  });
+
+  it("refuses a paid entry with an empty wallet", async () => {
+    const res = await call("POST", "/api/payments/order", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: { tournamentId, ign: "WalletProbe" },
+    });
+    expect(res.status).toBe(402);
+  });
+
+  it("credits a deposit, pays the entry, and refunds it when the tournament is cancelled", async () => {
+    const utr = `T${Date.now()}`;
+    const dep = await call("POST", "/api/wallet/deposit", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: { amountPaise: 10_000, utr, remark: "KMRI(100)#TEST" },
+    });
+    expect(dep.status).toBe(200);
+    const { depositId } = (await dep.json()) as { depositId: string };
+
+    // Same UTR can't be claimed twice.
+    const dup = await call("POST", "/api/wallet/deposit", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: { amountPaise: 10_000, utr },
+    });
+    expect(dup.status).toBe(409);
+
+    const approve = await call("POST", "/api/admin/deposits", {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { id: depositId, action: "APPROVED" },
+    });
+    expect(approve.status).toBe(200);
+
+    const wallet = async () =>
+      ((await me(playerCookie)) as { user?: { wallet_balance: number } }).user?.wallet_balance;
+    expect(await wallet()).toBe(10_000);
+
+    const entry = await call("POST", "/api/payments/order", {
+      cookie: playerCookie,
+      ip,
+      origin: BASE,
+      body: { tournamentId, ign: "WalletProbe" },
+    });
+    expect(entry.status).toBe(200);
+    expect(await wallet()).toBe(3_000);
+
+    const cancel = await call("PATCH", `/api/tournaments/${tournamentId}`, {
+      cookie: adminCookie,
+      ip,
+      origin: BASE,
+      body: { status: "CANCELLED" },
+    });
+    expect(cancel.status).toBe(200);
+    expect(await wallet()).toBe(10_000);
+  }, 30_000);
+});

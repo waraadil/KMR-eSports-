@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       body.featured ? 1 : 0, session.sub, nowIso()
     );
 
-    return NextResponse.json({ ok: true, slug });
+    return NextResponse.json({ ok: true, id, slug });
   } catch (err) {
     return handleRouteError(err);
   }

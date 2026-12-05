@@ -2,18 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, newId, nowIso } from "@/db";
 import { getTournamentById, getRegistrationFor } from "@/db/queries";
 import { getSession } from "@/lib/auth";
-import { cashfreeEnv, createGatewayOrder, paymentMode, publicRazorpayKeyId } from "@/lib/payments";
 import { registrationInputSchema } from "@/lib/validators";
 import { handleRouteError, HttpError, jsonError } from "@/lib/api";
 import { rateLimit } from "@/lib/ratelimit";
 import { completeRegistration, RegistrationError } from "@/lib/registration";
+import { formatINR } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Step 1 of checkout: create a payment order for a paid tournament slot.
- * Returns everything the client needs to open Razorpay Checkout (or the
- * built-in mock gateway when keys aren't configured).
+ * Step 1 of checkout: pay a paid tournament slot from the KMR wallet.
+ * The wallet is topped up with UPI deposits (see /api/wallet/deposit), so no
+ * payment gateway is involved. Debit + payment record + slot are one
+ * transaction: either the slot is booked or nothing is charged.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -38,80 +39,49 @@ export async function POST(req: NextRequest) {
     }
 
     const db = getDb();
+    const paymentId = newId("pay");
 
-    // Wallet mode (no gateway configured): debit the balance and register the
-    // slot in one transaction. The wallet is topped up by admin-approved UPI
-    // deposits, so no payment gateway is involved at all.
-    if (paymentMode() === "wallet") {
-      try {
-        await db.transaction(async (tx) => {
-          const debited = await tx
-            .prepare("UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ? AND wallet_balance >= ?")
-            .run(tournament.entry_fee, session.sub, tournament.entry_fee);
-          if (debited.changes !== 1) {
-            throw new HttpError("Insufficient wallet balance. Add money from your dashboard first.", 402);
-          }
-          await tx
-            .prepare(
-              `INSERT INTO wallet_transactions (id, user_id, amount, type, note, created_at)
-               VALUES (?, ?, ?, 'ENTRY_FEE', ?, ?)`
-            )
-            .run(newId("wtx"), session.sub, -tournament.entry_fee, `Entry fee for ${tournament.title}`, nowIso());
-          await completeRegistration({
-            tournament,
-            userId: session.sub,
-            username: session.username,
-            ign: body.ign,
-            teamName: body.teamName,
-          });
-        });
-      } catch (err) {
-        if (err instanceof RegistrationError) {
-          // Lobby filled mid-transaction: the debit rolled back with it.
-          return jsonError(err.message, err.status);
+    try {
+      await db.transaction(async (tx) => {
+        const debited = await tx
+          .prepare("UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ? AND wallet_balance >= ?")
+          .run(tournament.entry_fee, session.sub, tournament.entry_fee);
+        if (debited.changes !== 1) {
+          throw new HttpError(
+            `Insufficient wallet balance (${formatINR(tournament.entry_fee)} needed). Add money to your wallet first.`,
+            402
+          );
         }
-        throw err;
-      }
-      return NextResponse.json({ ok: true, mode: "wallet", slug: tournament.slug });
+
+        // Ledger row for the entry (gateway 'wallet' marks it refundable).
+        await tx
+          .prepare(
+            `INSERT INTO payments (id, order_id, user_id, tournament_id, amount, currency, gateway, status, paid_at, created_at)
+             VALUES (?, ?, ?, ?, ?, 'INR', 'wallet', 'PAID', ?, ?)`
+          )
+          .run(paymentId, `order_${paymentId}`, session.sub, tournament.id, tournament.entry_fee, nowIso(), nowIso());
+        await tx
+          .prepare(
+            `INSERT INTO wallet_transactions (id, user_id, amount, type, note, created_at)
+             VALUES (?, ?, ?, 'ENTRY_FEE', ?, ?)`
+          )
+          .run(`wtx_${paymentId}`, session.sub, -tournament.entry_fee, `Entry fee for ${tournament.title}`, nowIso());
+
+        await completeRegistration({
+          tournament,
+          userId: session.sub,
+          username: session.username,
+          ign: body.ign,
+          teamName: body.teamName,
+        });
+      });
+    } catch (err) {
+      // Slot problem: the whole transaction (including the debit) rolled back.
+      if (err instanceof RegistrationError) return jsonError(err.message, err.status);
+      throw err;
     }
 
-    const receipt = newId("rcpt").slice(0, 32);
-    const origin = new URL(req.url).origin;
-    const order = await createGatewayOrder({
-      amountPaise: tournament.entry_fee,
-      receipt,
-      notes: { tournamentId: tournament.id, userId: session.sub },
-      customer: { id: session.sub },
-      // Cashfree sends the player back here with ?order_id=…
-      returnUrl: `${origin}/tournaments/${tournament.slug}?order_id={order_id}`,
-    });
-
-    await db.prepare(
-      `INSERT INTO payments (id, order_id, user_id, tournament_id, amount, currency, gateway, meta, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CREATED', ?)`
-    ).run(
-      newId("pay"),
-      order.orderId,
-      session.sub,
-      tournament.id,
-      order.amount,
-      order.currency,
-      order.gateway,
-      JSON.stringify({ ign: body.ign, teamName: body.teamName ?? null }),
-      nowIso()
-    );
-
-    return NextResponse.json({
-      ok: true,
-      mode: paymentMode(),
-      orderId: order.orderId,
-      amount: order.amount,
-      currency: order.currency,
-      keyId: order.gateway === "razorpay" ? publicRazorpayKeyId() : null,
-      sessionId: order.sessionId ?? null,
-      cashfreeEnv: order.gateway === "cashfree" ? cashfreeEnv() : null,
-      tournament: { title: tournament.title, slug: tournament.slug },
-    });
+    return NextResponse.json({ ok: true, mode: "wallet", slug: tournament.slug });
   } catch (err) {
     return handleRouteError(err);
   }

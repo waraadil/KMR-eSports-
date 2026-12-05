@@ -296,6 +296,7 @@ export default async function TournamentDetailPage({ params }: { params: { slug:
                 roomId={showRoom ? t.room_id : null}
                 roomPassword={showRoom ? t.room_password : null}
                 roomRevealAtMs={roomLocked ? roomRevealAtMs : null}
+                walletBalance={user?.wallet_balance ?? 0}
               />
             </Reveal>
 
