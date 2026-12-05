@@ -52,10 +52,7 @@ class Stmt {
     private execFn: (s: InStatement) => Promise<ResultSet>,
     private sql: string
   ) {
-    // SQL with leading whitespace can be silently answered with 0 rows by the
-    // remote server (notably on RSC `Next-Router-State-Tree` renders), which
-    // emptied every list page. `TOURNAMENT_SELECT` and other multi-line
-    // templates are `\n`-padded, so trim before sending.
+    // Normalise SQL: multi-line templates arrive `\n`-padded.
     this.sql = sql.trim();
   }
 
