@@ -4,6 +4,8 @@ import { getSession } from "@/lib/auth";
 import { createTournamentSchema } from "@/lib/validators";
 import { handleRouteError, jsonError } from "@/lib/api";
 import { slugify } from "@/lib/utils";
+import { notifyUsers } from "@/lib/notify";
+import { formatDateTime, formatINR } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,7 @@ export async function POST(req: NextRequest) {
     const body = createTournamentSchema.parse(await req.json());
     const db = getDb();
 
-    const game = await db.prepare("SELECT id FROM games WHERE id = ?").get(body.gameId);
+    const game = await db.prepare("SELECT id, name FROM games WHERE id = ?").get<{ id: string; name: string }>(body.gameId);
     if (!game) return jsonError("Unknown game.", 404);
 
     let slug = slugify(body.title);
@@ -44,6 +46,21 @@ export async function POST(req: NextRequest) {
       body.entryFeePaise, body.prizePoolPaise, JSON.stringify(breakdown),
       body.maxSlots, new Date(body.startsAt).toISOString(),
       body.featured ? 1 : 0, session.sub, nowIso()
+    );
+
+    // Announce it: in-app notification (+ best-effort push) to every other
+    // user, kept to one short line: game, entry fee and start time.
+    const audience = await db
+      .prepare("SELECT id FROM users WHERE id != ?")
+      .all<{ id: string }>(session.sub);
+    const fee = body.entryFeePaise === 0 ? "Free entry" : `${formatINR(body.entryFeePaise)} entry`;
+    await notifyUsers(
+      db,
+      audience.map((u) => u.id),
+      `New tournament: ${body.title}`,
+      `${game.name} · ${fee} · ${formatDateTime(body.startsAt)}`,
+      "tournament",
+      { data: { tournamentId: id, slug } }
     );
 
     return NextResponse.json({ ok: true, id, slug });
