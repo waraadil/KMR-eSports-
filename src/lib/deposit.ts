@@ -29,7 +29,9 @@ export const UPI_APPS: { id: UpiApp; label: string }[] = [
 
 /**
  * UPI payment intent: amount, payee and remark pre-filled. App-specific
- * schemes open that app directly; "any" shows the system UPI chooser.
+ * schemes open that app directly where they're stable; PhonePe uses the
+ * standard intent (its custom scheme is unreliable) and "any" shows the
+ * system UPI chooser.
  */
 export function upiPaymentUri(opts: { app: UpiApp; amountPaise: number; remark: string }): string {
   const query = [
@@ -44,10 +46,8 @@ export function upiPaymentUri(opts: { app: UpiApp; amountPaise: number; remark: 
   const base =
     opts.app === "gpay"
       ? "tez://upi/pay"
-      : opts.app === "phonepe"
-        ? "phonepe://pay"
-        : opts.app === "paytm"
-          ? "paytmmp://pay"
-          : "upi://pay";
+      : opts.app === "paytm"
+        ? "paytmmp://pay"
+        : "upi://pay";
   return `${base}?${query}`;
 }
