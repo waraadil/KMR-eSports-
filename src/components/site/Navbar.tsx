@@ -72,7 +72,9 @@ export default function Navbar({ user }: { user: NavUser }) {
         <div
           className={cn(
             GLASS,
-            "relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pl-2 pr-2 transition-[background-color] duration-500",
+            "relative flex h-14 flex-1 items-center justify-between gap-2 rounded-full pl-2 pr-2 transition-[background-color] duration-500 ",
+            // Phones: no floating pill at the top - a plain row (nav lives in the dock).
+            "max-md:border-transparent max-md:bg-transparent max-md:shadow-none max-md:backdrop-blur-none max-md:backdrop-saturate-100",
             scrolled && "bg-white/[0.075]"
           )}
         >
@@ -193,15 +195,26 @@ export default function Navbar({ user }: { user: NavUser }) {
         </div>
       </div>
 
-      {/* ── liquid-glass dropdown (mobile) ────────────────────────────── */}
+      {/* ── bottom sheet menu (mobile) ────────────────────────────────── */}
       <AnimatePresence>
         {open && (
+          <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setOpen(false)}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden"
+            aria-hidden
+          />
           <motion.nav
-            initial={{ opacity: 0, y: -14, scale: 0.97 }}
+            initial={{ opacity: 0, y: 60, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -14, scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className={cn(GLASS, "mx-4 mt-2 origin-top rounded-[28px] p-2.5 md:hidden")}
+            exit={{ opacity: 0, y: 60, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 420, damping: 36 }}
+            className={cn(GLASS, "fixed inset-x-3 z-50 rounded-[28px] p-2.5 md:hidden")}
+            style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
           >
             {LINKS.map((l, i) => {
               const active = pathname.startsWith(l.href);
@@ -347,6 +360,7 @@ export default function Navbar({ user }: { user: NavUser }) {
               )}
             </div>
           </motion.nav>
+          </>
         )}
       </AnimatePresence>
     </header>

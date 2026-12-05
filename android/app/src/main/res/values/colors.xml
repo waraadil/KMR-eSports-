@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand void: matches capacitor.config.ts android.backgroundColor and
-         the web app's bg-void-950, so every launch surface is seamless. -->
-    <color name="kmr_splash_background">#07070C</color>
+    <!-- Brand violet splash field (the white K sits on it). The WebView
+         itself stays dark (#07070c, capacitor.config.ts). -->
+    <color name="kmr_splash_background">#6C4DF6</color>
     <!-- Notification accent (the web app's "volt" accent): tints the small
          icon in the status bar and on the lock screen. -->
     <color name="kmr_notification">#D8FF3E</color>
