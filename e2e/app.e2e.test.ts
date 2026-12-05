@@ -328,6 +328,24 @@ describe("organizer promote", () => {
     expect(gated.status).toBe(422);
   });
 
+  it("hides money/admin sections from organizers in the control room", async () => {
+    const orgPage = await call("GET", "/admin", { cookie: playerCookie });
+    expect(orgPage.status).toBe(200);
+    const orgHtml = await orgPage.text();
+    expect(orgHtml).toContain("Tournament");
+    expect(orgHtml).not.toContain("Withdrawal requests");
+    expect(orgHtml).not.toContain("Entry fees collected");
+    expect(orgHtml).not.toContain("Prizes paid out");
+    expect(orgHtml).not.toContain("Registered players");
+
+    const adminPage = await call("GET", "/admin", { cookie: adminCookie });
+    expect(adminPage.status).toBe(200);
+    const adminHtml = await adminPage.text();
+    expect(adminHtml).toContain("Withdrawal requests");
+    expect(adminHtml).toContain("Entry fees collected");
+    expect(adminHtml).toContain("Prizes paid out");
+  }, 30_000);
+
   it("demotes back to player", async () => {
     const down = await call("POST", `/api/admin/users/${playerId}/role`, {
       cookie: adminCookie,

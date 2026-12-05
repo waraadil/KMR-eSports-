@@ -21,16 +21,21 @@ export const metadata = { title: "Admin" };
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
+  const isAdmin = admin.role === "ADMIN";
   const [overview, tournaments] = await Promise.all([getAdminOverview(), listTournaments({})]);
-  const withdrawals = await getDb()
-    .prepare(
-      `SELECT w.id, w.amount, w.upi_id, w.status, w.note, w.created_at, w.processed_at,
-              u.username, u.email
-       FROM withdrawals w JOIN users u ON u.id = w.user_id
-       ORDER BY CASE w.status WHEN 'PENDING' THEN 0 ELSE 1 END, w.created_at DESC
-       LIMIT 100`
-    )
-    .all<WithdrawalRow>();
+  // Money movement (withdrawals, GMV, prizes) is ADMIN-only; organizers run
+  // tournaments and support. The withdrawals API enforces the same split.
+  const withdrawals = isAdmin
+    ? await getDb()
+        .prepare(
+          `SELECT w.id, w.amount, w.upi_id, w.status, w.note, w.created_at, w.processed_at,
+                  u.username, u.email
+           FROM withdrawals w JOIN users u ON u.id = w.user_id
+           ORDER BY CASE w.status WHEN 'PENDING' THEN 0 ELSE 1 END, w.created_at DESC
+           LIMIT 100`
+        )
+        .all<WithdrawalRow>()
+    : [];
   const pendingWithdrawals = withdrawals.filter((w) => w.status === "PENDING");
   const supportCounts = await getDb()
     .prepare(
@@ -51,12 +56,18 @@ export default async function AdminPage() {
       : [];
 
   const cards = [
-    { label: "Registered players", value: String(overview.players), icon: Users },
+    ...(isAdmin
+      ? [{ label: "Registered players", value: String(overview.players), icon: Users }]
+      : []),
     { label: "Tournaments", value: String(overview.tournaments), icon: Gamepad2 },
     { label: "Live right now", value: String(overview.live), icon: Radio },
     { label: "Total registrations", value: String(overview.registrations), icon: Activity },
-    { label: "Entry fees collected", value: formatINR(overview.gmv), icon: CircleDollarSign },
-    { label: "Prizes paid out", value: formatINR(overview.paidOut), icon: Wallet },
+    ...(isAdmin
+      ? [
+          { label: "Entry fees collected", value: formatINR(overview.gmv), icon: CircleDollarSign },
+          { label: "Prizes paid out", value: formatINR(overview.paidOut), icon: Wallet },
+        ]
+      : []),
   ];
 
   return (
@@ -164,24 +175,26 @@ export default async function AdminPage() {
           </div>
         </Reveal>
 
-        {/* withdrawal settlement queue */}
-        <Reveal delay={0.18}>
-          <div className="card mt-6 p-7 md:p-8">
-            <h2 className="flex items-center gap-2.5 font-display text-lg font-bold text-white">
-              <Wallet size={17} className="text-accent" /> Withdrawal requests
-              {pendingWithdrawals.length > 0 && (
-                <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-tech text-[10px] font-bold uppercase tracking-wider text-accent">
-                  {pendingWithdrawals.length} pending
-                </span>
-              )}
-            </h2>
-            <p className="mt-2 text-[12.5px] text-zinc-500">
-              Pay the player manually to their UPI ID, then mark as paid. Rejecting refunds the
-              amount to the player&apos;s KMR wallet automatically.
-            </p>
-            <WithdrawalsPanel withdrawals={withdrawals} />
-          </div>
-        </Reveal>
+        {/* withdrawal settlement queue — ADMIN only (API is ADMIN-only too) */}
+        {isAdmin && (
+          <Reveal delay={0.18}>
+            <div className="card mt-6 p-7 md:p-8">
+              <h2 className="flex items-center gap-2.5 font-display text-lg font-bold text-white">
+                <Wallet size={17} className="text-accent" /> Withdrawal requests
+                {pendingWithdrawals.length > 0 && (
+                  <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-tech text-[10px] font-bold uppercase tracking-wider text-accent">
+                    {pendingWithdrawals.length} pending
+                  </span>
+                )}
+              </h2>
+              <p className="mt-2 text-[12.5px] text-zinc-500">
+                Pay the player manually to their UPI ID, then mark as paid. Rejecting refunds the
+                amount to the player&apos;s KMR wallet automatically.
+              </p>
+              <WithdrawalsPanel withdrawals={withdrawals} />
+            </div>
+          </Reveal>
+        )}
 
         {/* staff role management — ADMIN only */}
         {admin.role === "ADMIN" && (
