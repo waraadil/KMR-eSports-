@@ -14,6 +14,12 @@ export type AppRelease = {
 /** Newest first. */
 export const APP_RELEASES: AppRelease[] = [
   {
+    version: "2.0.4",
+    changes: [
+      "Lobby countdown notification improved: start time shown, max priority, still swaps to the room ID and password at T-5.",
+    ],
+  },
+  {
     version: "2.0.3",
     changes: [
       "New splash screen: brand violet with the white K mark.",
@@ -42,7 +48,7 @@ export const APP_RELEASES: AppRelease[] = [
 ];
 
 export const APK_DOWNLOAD_URL =
-  "https://github.com/waraadil/KMR-eSports-/releases/download/v2.0.3/KMR-eSports-2.0.3.apk";
+  "https://github.com/waraadil/KMR-eSports-/releases/download/v2.0.4/KMR-eSports-2.0.4.apk";
 export const RELEASES_URL = "https://github.com/waraadil/KMR-eSports-/releases";
 
 /** Numeric semver compare; handles "1.0", "2.0.1" and junk segments. */
