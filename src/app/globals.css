@@ -193,7 +193,7 @@ body {
   place-items: center;
   background: #07070c;
   pointer-events: none;
-  animation: app-intro-out .5s cubic-bezier(.4, 0, .2, 1) 1.6s forwards;
+  animation: app-intro-out .4s cubic-bezier(.4, 0, .2, 1) 1.2s forwards;
 }
 html.no-intro .app-intro { display: none; }
 /* Native shell: frozen until the system splash lifts (see AppIntro.tsx) */
@@ -216,7 +216,7 @@ html.no-intro .app-intro { display: none; }
   transform: translateX(-50%);
   background: radial-gradient(circle, rgba(108, 77, 246, .35), transparent 65%);
   opacity: 0;
-  animation: intro-fade .9s ease .35s forwards;
+  animation: intro-fade .6s ease .1s forwards;
 }
 .intro-mark {
   position: relative;
@@ -224,7 +224,7 @@ html.no-intro .app-intro { display: none; }
   height: 104px;
   opacity: 0;
   transform: scale(.86);
-  animation: intro-pop .7s cubic-bezier(.22, 1, .36, 1) .05s forwards;
+  animation: intro-pop .5s cubic-bezier(.22, 1, .36, 1) 0s forwards;
 }
 .intro-word {
   margin-top: 22px;
@@ -232,16 +232,16 @@ html.no-intro .app-intro { display: none; }
   letter-spacing: -.02em;
   opacity: 0;
   transform: translateY(10px);
-  animation: intro-up .6s cubic-bezier(.22, 1, .36,1) .7s forwards;
+  animation: intro-up .45s cubic-bezier(.22, 1, .36,1) .3s forwards;
 }
 .intro-bar {
   width: 120px;
   height: 2px;
   margin-top: 16px;
   border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #d8ff3e, transparent);
+  background: linear-gradient(90deg, transparent, #8b6bff, transparent);
   transform: scaleX(0);
-  animation: intro-bar .9s cubic-bezier(.65, 0, .35, 1) .75s forwards;
+  animation: intro-bar .55s cubic-bezier(.65, 0, .35, 1) .4s forwards;
 }
 @keyframes app-intro-out { to { opacity: 0; visibility: hidden; } }
 @keyframes intro-fade { to { opacity: 1; } }

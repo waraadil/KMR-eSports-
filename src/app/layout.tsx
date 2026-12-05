@@ -60,6 +60,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Navbar user={user ? { username: user.username, role: user.role, avatar_color: user.avatar_color, avatar: user.avatar } : null} />
         {children}
         <Footer />
+        {/* clearance for the mobile bottom dock */}
+        <div className="h-24 md:hidden" aria-hidden />
         <ServiceWorker />
         <RefreshOnFocus />
         <NativeBridge />

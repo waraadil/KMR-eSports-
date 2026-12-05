@@ -12,6 +12,8 @@ import {
   LogOut,
   ChevronRight,
   LifeBuoy,
+  House,
+  Menu,
   type LucideIcon,
 } from "lucide-react";
 import Logo from "./Logo";
@@ -26,6 +28,14 @@ const LINKS: NavLink[] = [
   { href: "/leaderboard", label: "Leaderboard", icon: BarChart3 },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/support", label: "Support", icon: LifeBuoy },
+];
+
+/** Phone dock: the four main destinations, the drawer holds the rest. */
+const DOCK: NavLink[] = [
+  { href: "/", label: "Home", icon: House },
+  { href: "/tournaments", label: "Tournaments", icon: Trophy },
+  { href: "/leaderboard", label: "Leaderboard", icon: BarChart3 },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 ];
 
 /* Echo-style liquid glass surface: translucency + specular top edge.
@@ -50,6 +60,7 @@ export default function Navbar({ user }: { user: NavUser }) {
   useEffect(() => setOpen(false), [pathname]);
 
   return (
+    <>
     <header className="fixed inset-x-0 top-0 z-50">
       {/* ── floating liquid-glass bar ─────────────────────────────────── */}
       <div
@@ -154,13 +165,13 @@ export default function Navbar({ user }: { user: NavUser }) {
             )}
           </div>
 
-          {/* mobile: avatar + menu trigger */}
+          {/* mobile: profile avatar only — navigation lives in the bottom dock */}
           <div className="flex items-center gap-2 md:hidden">
-            {user && (
+            {user ? (
               <Link
                 href="/profile"
                 aria-label="Your profile"
-                className="grid h-8 w-8 place-items-center overflow-hidden rounded-full font-display text-[11px] font-bold text-void-950"
+                className="grid h-9 w-9 place-items-center overflow-hidden rounded-full font-display text-[11px] font-bold text-void-950"
                 style={{ background: user.avatar_color }}
               >
                 {user.avatar ? (
@@ -170,32 +181,14 @@ export default function Navbar({ user }: { user: NavUser }) {
                   initialOf(user.username)
                 )}
               </Link>
+            ) : (
+              <Link
+                href="/login"
+                className="rounded-full px-4 py-2 font-tech text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300"
+              >
+                Log in
+              </Link>
             )}
-            <motion.button
-              whileTap={{ scale: 0.92 }}
-              onClick={() => setOpen((v) => !v)}
-              aria-label={open ? "Close menu" : "Open menu"}
-              className="grid h-10 w-10 place-items-center rounded-full border border-white/[0.12] bg-white/[0.06] text-white shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]"
-            >
-              {/* morphing burger → close */}
-              <span className="relative block h-3 w-[18px]">
-                <motion.span
-                  className="absolute left-0 top-0 h-[1.6px] w-full rounded-full bg-current"
-                  animate={open ? { top: "5.2px", rotate: 45 } : { top: "0px", rotate: 0 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 32 }}
-                />
-                <motion.span
-                  className="absolute left-0 top-[5.2px] h-[1.6px] w-full rounded-full bg-current"
-                  animate={open ? { opacity: 0, x: 6 } : { opacity: 1, x: 0 }}
-                  transition={{ duration: 0.18 }}
-                />
-                <motion.span
-                  className="absolute left-0 top-[10.4px] h-[1.6px] w-full rounded-full bg-current"
-                  animate={open ? { top: "5.2px", rotate: -45 } : { top: "10.4px", rotate: 0 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 32 }}
-                />
-              </span>
-            </motion.button>
           </div>
         </div>
       </div>
@@ -357,5 +350,56 @@ export default function Navbar({ user }: { user: NavUser }) {
         )}
       </AnimatePresence>
     </header>
+
+    {/* ── floating bottom dock (mobile, app-style) ─────────────────── */}
+    <nav
+      aria-label="Primary"
+      className={cn(
+        GLASS,
+        "fixed inset-x-0 z-50 mx-auto flex w-fit items-center gap-0.5 rounded-full p-1.5 md:hidden"
+      )}
+      style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+    >
+      {DOCK.map((l) => {
+        const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+        const Icon = l.icon;
+        return (
+          <Link
+            key={l.href}
+            href={l.href}
+            prefetch={false}
+            aria-label={l.label}
+            className={cn(
+              "relative grid h-11 w-11 place-items-center rounded-full transition-colors duration-300",
+              active ? "text-void-950" : "text-zinc-400 hover:text-white"
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId="dock-glass-pill"
+                className="absolute inset-0 rounded-full bg-accent shadow-[0_4px_20px_-4px_var(--accent-glow),inset_0_1px_0_0_rgba(255,255,255,0.35)]"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+              />
+            )}
+            <motion.span whileTap={{ scale: 0.82 }} className="relative grid place-items-center">
+              <Icon size={18} strokeWidth={2.2} />
+            </motion.span>
+          </Link>
+        );
+      })}
+      <motion.button
+        whileTap={{ scale: 0.82 }}
+        onClick={() => setOpen((v) => !v)}
+        aria-label={open ? "Close menu" : "More"}
+        aria-expanded={open}
+        className={cn(
+          "relative grid h-11 w-11 place-items-center rounded-full transition-colors duration-300",
+          open ? "text-white" : "text-zinc-400 hover:text-white"
+        )}
+      >
+        <Menu size={18} strokeWidth={2.2} />
+      </motion.button>
+    </nav>
+    </>
   );
 }

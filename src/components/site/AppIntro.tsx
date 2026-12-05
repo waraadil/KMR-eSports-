@@ -29,7 +29,7 @@ export default function AppIntro() {
 
     let removeTimer = 0;
     const scheduleRemoval = () => {
-      removeTimer = window.setTimeout(() => setGone(true), 2600);
+      removeTimer = window.setTimeout(() => setGone(true), 1800);
     };
 
     // In the native shell the system splash covers the page until it has
