@@ -199,7 +199,7 @@ export default function AddMoneyModal({ onClose }: { onClose: () => void }) {
                   }`}
                 >
                   <span className="grid h-7 w-7 place-items-center rounded-lg bg-white/[0.08] font-display text-[11px] font-bold text-accent">
-                    {app.id === "gpay" ? "G" : app.id === "phonepe" ? "P" : app.id === "paytm" ? "P" : "₹"}
+                    {app.id === "gpay" ? "G" : app.id === "fampay" ? "F" : app.id === "paytm" ? "P" : "₹"}
                   </span>
                   {app.label}
                 </a>

@@ -18,20 +18,20 @@ export function newRemarkRef(): string {
   return Math.random().toString(36).slice(2, 6).toUpperCase();
 }
 
-export type UpiApp = "gpay" | "phonepe" | "paytm" | "any";
+export type UpiApp = "gpay" | "fampay" | "paytm" | "any";
 
 export const UPI_APPS: { id: UpiApp; label: string }[] = [
   { id: "gpay", label: "Google Pay" },
-  { id: "phonepe", label: "PhonePe" },
+  { id: "fampay", label: "FamPay" },
   { id: "paytm", label: "Paytm" },
   { id: "any", label: "Other UPI app" },
 ];
 
 /**
  * UPI payment intent: amount, payee and remark pre-filled. App-specific
- * schemes open that app directly where they're stable; PhonePe uses the
- * standard intent (its custom scheme is unreliable) and "any" shows the
- * system UPI chooser.
+ * schemes open that app directly where they're stable; FamPay uses the
+ * standard intent (it has no public scheme) and "any" shows the system UPI
+ * chooser.
  */
 export function upiPaymentUri(opts: { app: UpiApp; amountPaise: number; remark: string }): string {
   const query = [
