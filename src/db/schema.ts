@@ -158,6 +158,7 @@ CREATE TABLE IF NOT EXISTS deposits (
   user_id      TEXT NOT NULL REFERENCES users(id),
   amount       INTEGER NOT NULL,
   utr          TEXT NOT NULL,
+  remark       TEXT NOT NULL DEFAULT '',
   status       TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
   note         TEXT NOT NULL DEFAULT '',
   created_at   TEXT NOT NULL,

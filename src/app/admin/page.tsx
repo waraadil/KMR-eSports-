@@ -43,7 +43,7 @@ export default async function AdminPage() {
   const deposits = isAdmin
     ? await getDb()
         .prepare(
-          `SELECT d.id, d.amount, d.utr, d.status, d.created_at,
+          `SELECT d.id, d.amount, d.utr, d.remark, d.status, d.created_at,
                   u.username, u.email, u.avatar_color, u.avatar
            FROM deposits d JOIN users u ON u.id = d.user_id
            ORDER BY CASE d.status WHEN 'PENDING' THEN 0 ELSE 1 END, d.created_at DESC

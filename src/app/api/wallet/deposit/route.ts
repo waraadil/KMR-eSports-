@@ -15,6 +15,7 @@ const schema = z.object({
     .string()
     .trim()
     .regex(/^[a-zA-Z0-9]{6,40}$/, "Enter the UPI transaction reference (UTR) from your payment app"),
+  remark: z.string().trim().max(40).optional(),
 });
 
 /**
@@ -35,6 +36,7 @@ export async function POST(req: NextRequest) {
     const body = schema.parse(await req.json());
     const amountPaise = body.amountPaise;
     const utr = body.utr.toUpperCase();
+    const remark = body.remark ?? "";
     const db = getDb();
 
     try {
@@ -52,10 +54,10 @@ export async function POST(req: NextRequest) {
 
         await tx
           .prepare(
-            `INSERT INTO deposits (id, user_id, amount, utr, status, created_at)
-             VALUES (?, ?, ?, ?, 'PENDING', ?)`
+            `INSERT INTO deposits (id, user_id, amount, utr, remark, status, created_at)
+             VALUES (?, ?, ?, ?, ?, 'PENDING', ?)`
           )
-          .run(newId("dep"), session.sub, amountPaise, utr, nowIso());
+          .run(newId("dep"), session.sub, amountPaise, utr, remark, nowIso());
         await notifyUsers(
           tx,
           [session.sub],
@@ -66,7 +68,7 @@ export async function POST(req: NextRequest) {
         await notifyAdmins(
           tx,
           "New wallet deposit",
-          `${session.username} submitted ${formatINR(amountPaise)} (UTR ${utr}) for verification.`,
+          `${session.username} submitted ${formatINR(amountPaise)} (UTR ${utr}${remark ? `, remark ${remark}` : ""}) for verification.`,
           "payment"
         );
       });
