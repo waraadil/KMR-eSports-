@@ -313,8 +313,14 @@ function LobbyCountdown({ revealAtMs }: { revealAtMs: number }) {
   }, [left, router]);
 
   const secs = Math.max(0, Math.ceil(left / 1000));
-  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+  const d = Math.floor(secs / 86400);
+  const h = Math.floor(secs / 3600) % 24;
+  const m = Math.floor(secs / 60) % 60;
   const ss = String(secs % 60).padStart(2, "0");
+  // Long waits (a delayed tournament) read in days/hours, then hours/minutes,
+  // and only the final hour ticks in mm:ss - never "12000 minutes".
+  const label =
+    d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${String(m).padStart(2, "0")}:${ss}`;
 
   return (
     <div className="rounded-xl border border-white/10 bg-black/30 p-4">
@@ -323,9 +329,7 @@ function LobbyCountdown({ revealAtMs }: { revealAtMs: number }) {
       </p>
       <div className="flex items-center justify-between font-tech text-sm">
         <span className="text-zinc-400">Unlocks in</span>
-        <span className="font-bold tabular-nums text-accent">
-          {mm}:{ss}
-        </span>
+        <span className="font-bold tabular-nums text-accent">{label}</span>
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-zinc-500">
         Room ID and password appear here at the 5-minute mark — no early scouting.

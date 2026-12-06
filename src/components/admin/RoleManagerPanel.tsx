@@ -102,7 +102,7 @@ export default function RoleManagerPanel({
               <button
                 onClick={() => setRole(u.id, u.role === "ORGANIZER" ? "PLAYER" : "ORGANIZER")}
                 disabled={busyId === u.id}
-                className="btn-ghost inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-tech text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-300 disabled:opacity-60"
+                className="btn-ghost inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 font-tech text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-300 disabled:opacity-60 sm:w-auto"
               >
                 {busyId === u.id ? (
                   <Loader2 size={12} className="animate-spin" />

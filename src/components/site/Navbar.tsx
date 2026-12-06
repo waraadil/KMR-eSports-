@@ -61,7 +61,7 @@ export default function Navbar({ user }: { user: NavUser }) {
 
   return (
     <>
-    <header className="fixed inset-x-0 top-0 z-50">
+    <header className="fixed inset-x-0 top-0 z-50 max-md:bg-gradient-to-b max-md:from-void-950 max-md:via-void-950/85 max-md:to-transparent max-md:pb-4">
       {/* ── floating liquid-glass bar ─────────────────────────────────── */}
       <div
         className={cn(
