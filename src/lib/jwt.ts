@@ -3,6 +3,10 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "kmr_session";
 const SESSION_DAYS = 30;
 
+// Tokens issued before this Unix timestamp are rejected. Bump when existing
+// sessions need to be revoked (users simply sign in again).
+const SESSION_MIN_IAT = 1798207000; // 2026-12-25T13:56:40Z
+
 function secretKey(): Uint8Array {
   // Priority: explicit AUTH_SECRET → the Turso/DB token (high-entropy, injected
   // by the Vercel Turso integration — keeps production sessions secure with no
@@ -46,6 +50,7 @@ export async function verifySession(token: string | undefined): Promise<SessionP
   try {
     const { payload } = await jwtVerify(token, secretKey(), { issuer: "kmr-esports" });
     if (typeof payload.sub !== "string") return null;
+    if (typeof payload.iat !== "number" || payload.iat < SESSION_MIN_IAT) return null;
     return {
       sub: payload.sub,
       username: String(payload.username ?? ""),
