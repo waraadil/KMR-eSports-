@@ -4,7 +4,7 @@
 
 **Host and play paid & free tournaments across BGMI, Free Fire MAX, Valorant, Call of Duty: Mobile, EA FC and Counter-Strike 2.**
 
-[**Live site**](https://kmr-e-sports.vercel.app) · [What you can do](#what-you-can-do) · [Games](#games) · [How a tournament runs](#how-a-tournament-runs) · [FAQ](#faq) · [Tech](#tech)
+[**Live site**](https://kmr-e-sports.vercel.app) · [**Android app**](https://github.com/waraadil/KMR-eSports-/releases) · [What you can do](#what-you-can-do) · [Games](#games) · [How a tournament runs](#how-a-tournament-runs) · [FAQ](#faq) · [Tech](#tech)
 
 ![Next.js 14](https://img.shields.io/badge/Next.js-14-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
