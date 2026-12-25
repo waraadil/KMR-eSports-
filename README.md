@@ -1,10 +1,27 @@
-# KMR eSports
+<div align="center">
 
-A production-grade, full-stack competitive gaming tournament platform — host and play paid & free tournaments across BGMI, Valorant, Free Fire MAX, Call of Duty: Mobile, EA FC and Counter-Strike 2.
+<img src="docs/banner.svg" alt="KMR eSports — tournament platform for BGMI, Free Fire, Valorant, CODM, EA FC and CS2" width="900" />
 
-![KMR eSports login screen](docs/login.webp)
+**Host and play paid & free tournaments across BGMI, Free Fire MAX, Valorant, Call of Duty: Mobile, EA FC and Counter-Strike 2.**
 
-![Stack](https://img.shields.io/badge/Next.js-14-black) ![DB](https://img.shields.io/badge/SQLite-Turso%20%2F%20libSQL-blue) ![Payments](https://img.shields.io/badge/Payments-Razorpay-orange) ![Android](https://img.shields.io/badge/Android-Capacitor-green)
+[**Live site**](https://kmr-e-sports.vercel.app) · [Features](#features) · [Tech](#tech) · [Getting started](#getting-started) · [Android](#point-the-android-app-at-it) · [Deploy](#deploy-to-vercel)
+
+![Next.js 14](https://img.shields.io/badge/Next.js-14-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Turso / libSQL](https://img.shields.io/badge/Turso_%2F_libSQL-SQLite-2563EB?style=for-the-badge&logo=sqlite&logoColor=white)
+![Razorpay](https://img.shields.io/badge/Razorpay-Payments-0C2451?style=for-the-badge&logo=razorpay&logoColor=white)
+![Capacitor Android](https://img.shields.io/badge/Capacitor-Android-119EFF?style=for-the-badge&logo=capacitor&logoColor=white)
+![License MIT](https://img.shields.io/badge/License-MIT-c8ff2e?style=for-the-badge&logo=opensourceinitiative&logoColor=black)
+
+</div>
+
+<p align="center">
+  <img src="docs/login.webp" alt="KMR eSports login screen" width="820" />
+  <br />
+  <sub>Login screen — Google and email sign-in, live lobby card, and the season stats strip</sub>
+</p>
+
+A production-grade, full-stack competitive gaming tournament platform. Everything from the lobby lifecycle and Razorpay checkout to the points table, wallet and admin control room is in this repo.
 
 ## Features
 
@@ -107,3 +124,14 @@ src/
   lib/                 # auth, jwt, payments, points system, validators, rate limiting
 public/assets/         # generated key art for games, hero and trophy
 ```
+
+## Tests
+
+```bash
+npm run test          # Vitest unit suite
+npm run test:e2e      # end-to-end suite
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
