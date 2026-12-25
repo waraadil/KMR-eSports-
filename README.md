@@ -2,6 +2,8 @@
 
 A production-grade, full-stack competitive gaming tournament platform — host and play paid & free tournaments across BGMI, Valorant, Free Fire MAX, Call of Duty: Mobile, EA FC and Counter-Strike 2.
 
+![KMR eSports login screen](docs/login.webp)
+
 ![Stack](https://img.shields.io/badge/Next.js-14-black) ![DB](https://img.shields.io/badge/SQLite-Turso%20%2F%20libSQL-blue) ![Payments](https://img.shields.io/badge/Payments-Razorpay-orange) ![Android](https://img.shields.io/badge/Android-Capacitor-green)
 
 ## Features
