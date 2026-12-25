@@ -19,9 +19,9 @@ On a **physical device `localhost` = the device itself.** Production needs **HTT
 
 ## Toolchain
 Java 17+ (we use **21**); `ANDROID_HOME` + `platform-tools`, `platforms;android-37.0`,
-`build-tools;37.0.0`; Gradle 9.8.2 wrapper. On this Android/arm64 sandbox there's
-no `/usr/bin/env`, `node_modules` is `noexec`, `opencode` CLI isn't on PATH, and
-`npm ci` on `os=android` fails on `@libsql` — **run installs + the web build on
+`build-tools;37.0.0`; Gradle 9.8.2 wrapper. On some Android/arm64 dev setups
+there is no `/usr/bin/env`, `node_modules` may be on a `noexec` mount, and
+`npm ci` can fail on `@libsql` — **run installs + the web build on
 Linux/macOS/Windows, not on-device.**
 
 ## Build
@@ -32,7 +32,7 @@ npm run android:build       # assembleDebug  → android/app/build/outputs/apk/d
 # install: adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### arm64 Android-only (this sandbox)
+### arm64 Android-only (on-device builds)
 AGP ships an **x86-64 aapt2**; on aarch64 Android it can't exec. An arm64 `aapt2`
 (`$PREFIX/bin/aapt2`, 2.20) is available:
 ```bash

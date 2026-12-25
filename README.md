@@ -92,7 +92,7 @@ turso db tokens create kmr-esports       # → token = DATABASE_AUTH_TOKEN
 **Admin account:** set `ADMIN_EMAIL` and `ADMIN_PASSWORD` env vars before the first request — the seed creates that account as ADMIN. Or register normally on the site, then promote yourself with one SQL statement (`turso db shell kmr-esports` → `UPDATE users SET role='ADMIN' WHERE email='you@example.com';`) and log out/in.
 
 
-Accounts: one admin is seeded (`admin@kmr.gg` by default — override with the `ADMIN_EMAIL` / `ADMIN_PASSWORD` env vars before first seed). Players sign up themselves at `/register`; only admins can host tournaments.
+Accounts: one admin account is created on first seed from `ADMIN_EMAIL` and `ADMIN_PASSWORD` — set both to strong values in production. Players sign up themselves at `/register`; only admins can host tournaments.
 
 ## Going live with real payments
 
